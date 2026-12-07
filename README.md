@@ -23,8 +23,9 @@ One file, `fleet.toml`, describes every machine.
 **Status: early.** `treile check` validates `fleet.toml` (see [examples/fleet.toml](examples/fleet.toml)). The
 agent on Linux serves systemd units, their journal, Docker containers and metrics, and starts,
 stops and restarts the units in `control` through its tailnet URL; on Windows it serves scheduled
-tasks, metrics and window rules, on macOS metrics only; every agent answers `/api/v1/fleet` for itself and its peers. The MCP tools are
-read-only. Read [docs/spec.md](docs/spec.md) for the
+tasks, metrics and window rules, on macOS metrics only; every agent answers `/api/v1/fleet` for itself and its peers. Any program can report a health
+check by writing a small JSON file the agent reads, and one agent can send the fleet's problems to
+your phone through [ntfy](https://ntfy.sh). The MCP tools are read-only. Read [docs/spec.md](docs/spec.md) for the
 design and [docs/plan.md](docs/plan.md) for the build order.
 
 ## Quickstart

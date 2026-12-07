@@ -109,7 +109,7 @@ pub struct Notify {
     pub token_file: Option<String>,
 }
 
-/// `[machines.<m>.checks]`: health checks read from files any program writes (spec, Checks).
+/// `[machines.<m>.checks]`: health checks read from files any program writes (spec §17).
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Checks {
@@ -157,7 +157,7 @@ pub struct Machine {
     /// Window rules (Windows and Linux; macOS is a non-goal, spec §11).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub windows: Option<Windows>,
-    /// Health checks read from files (spec, Checks).
+    /// Health checks read from files (spec §17).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checks: Option<Checks>,
 }

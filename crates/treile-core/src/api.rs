@@ -83,7 +83,7 @@ pub struct MachineState {
     /// Game mode on this machine; `None` when it takes no part (spec §9).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game_mode: Option<GameModeStatus>,
-    /// Health checks read from `[checks].dir`, sorted by name (0.3 and later; spec, Checks).
+    /// Health checks read from `[checks].dir`, sorted by name (0.3 and later; spec §17).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub checks: Vec<CheckState>,
     /// Problems reading state (a manager that did not answer, ...). Empty when all is well.
@@ -91,7 +91,7 @@ pub struct MachineState {
     pub errors: Vec<String>,
 }
 
-/// What one check's report says, judged by the agent (spec, Checks).
+/// What one check's report says, judged by the agent (spec §17).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CheckStatus {

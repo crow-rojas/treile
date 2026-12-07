@@ -4,6 +4,33 @@ All notable changes to Spyhop are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Spyhop uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Health checks.** `[machines.x.checks]` names a directory where any program writes one
+  `<name>.json` report per check (`ok`, `warn` or `fail`, a summary, when, and how long it holds;
+  spec §17). The agent reads them on every `/api/v1/machine`: a report that goes stale fails, or
+  shows as paused while game mode is on. A job that exits 0 but does nothing useful can now turn
+  the light red.
+- **Problems judged once.** `/api/v1/fleet` carries `problems` (`danger` or `warning`), with the
+  plugin's rules moved into the agent plus checks. The plugin, the phone page and the MCP
+  `fleet_status` show them; with a 0.2 agent the plugin and the page keep their own rules.
+- **`always_on`.** An unreachable machine is a danger only when it is marked `always_on`; any
+  other is a warning, so a sleeping laptop does not page.
+- **Phone notifications through ntfy.** `[notify]` names one agent that publishes each new danger
+  problem to an ntfy topic (1-hour cooldown, as the plugin's notifications) and a "Resolved"
+  message under the same sequence ID when it clears. The topic is read from a file and never
+  logged or served (spec §10).
+
+### Changed
+
+- Examples, docs and tests use generic names (`scraper-*`, `ci-runner`, "Browser task"), and the
+  example no longer puts a browser task in `control` or `pause_tasks`: ending a task ends every
+  process with the task's program path, every window of that browser.
+- Upgrade every agent before adding `always_on`, `checks` or `[notify]` to `fleet.toml`: 0.2
+  agents refuse unknown fields.
+
 ## [0.2.3] - 2026-12-04
 
 ### Fixed

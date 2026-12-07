@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Cristóbal Rojas
 
-//! Health checks read from files (spec, Checks): any program writes one `<name>.json` per check
+//! Health checks read from files (spec §17): any program writes one `<name>.json` per check
 //! into `[checks].dir`, and the agent judges it on every read. The approach is Prometheus
 //! node_exporter's textfile collector: the writer owns the file, the reader only reads it.
 //!

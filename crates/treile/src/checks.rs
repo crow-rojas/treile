@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Cristóbal Rojas
 
-//! Reads `[checks].dir` on each `/api/v1/machine` (spec, Checks). The Linux agent runs as root
+//! Reads `[checks].dir` on each `/api/v1/machine` (spec §17). The Linux agent runs as root
 //! and the directory belongs to a user, so every file is treated as hostile: a directory others
 //! can write is refused, symlinks are not followed, only regular files of the directory's owner
 //! are read, at most 64 KiB each, and no error quotes a file.

@@ -198,8 +198,9 @@ Each with the alternatives considered and why this one.
 
 ## 4. Config: `fleet.toml`
 
-The worked example, crowpc (Windows) and crowpc-dev (its WSL distro) plus the Mac. Unit names are
-the real ones on crowpc-dev (read 2026-12-02); tailnet names are placeholders.
+The worked example, crowpc (Windows) and crowpc-dev (its WSL distro) plus the Mac. Unit, task and
+check names are generic stand-ins (`scraper-*`, `ci-runner`, "Browser task"); tailnet names are
+placeholders.
 
 ```toml
 version = 1
@@ -312,6 +313,19 @@ Rules:
   spawned or called, with the same `fnmatch(3)` semantics reimplemented in `treile-core`
   (`allowlist.rs`; systemd matches with `fnmatch(pattern, name, 0)`).
   Windows task names are exact.
+- `always_on = true` marks a machine that should always answer (a desktop, a server): when it
+  does not, the problem is a danger and pages (§17). Without it an unreachable machine is a
+  warning, so a laptop that sleeps never pages anyone.
+- `[machines.x.checks]`: `dir`, an absolute path on that machine's OS, holds one report file per
+  check (§17); `watch` (not empty) lists globs on the check name, matched with the same `fnmatch`
+  as unit globs. A check outside `watch` is never read.
+- `[notify]` (optional): `machine` is the one agent that publishes the fleet's danger problems to
+  ntfy (§17); `ntfy_url` defaults to `https://ntfy.sh`; `topic_file` and the optional
+  `token_file` are absolute paths of files holding the topic and an access token. The topic is a
+  secret (anyone who knows it reads the notifications), so it never appears in `fleet.toml`
+  (§10). `treile check` prints `[notify]` on that machine: paths only.
+- A 0.2 agent refuses a file with `always_on`, `checks` or `[notify]` (unknown fields), so upgrade
+  every agent before adding them.
 
 ## 5. Agent API
 
@@ -347,6 +361,13 @@ name the caller used (replacing any copy the caller sent) and, for a `unix:` bac
 present, must be the host of the machine's `url` (with or without `:443`) and `Host` that name or
 `localhost`; without it, `Host` must be the name. A WebSocket
 `/api/v1/events` for push is later: v1 clients poll (15 s), which a traffic light tolerates.
+
+Fields added in 0.3, each left out when empty so 0.2 peers and old plugins read the answers
+unchanged: `/machine` has `checks` (`[{name, status, summary, at, age_secs, error}]`, status
+`ok`, `warn`, `fail` or `paused`; §17), and `/fleet` has `problems`
+(`[{key, severity, message}]`, severity `danger` or `warning`), judged once by the answering agent
+(§17). The plugin, the phone page, MCP and ntfy show those problems instead of each judging the
+fleet; with a 0.2 agent (no `problems`) the plugin and the page fall back to their own rules.
 
 ## 6. Linux agent
 
@@ -484,6 +505,9 @@ Actions, each recorded in a state file (`game-mode.json` in the agent's state di
 it is done:
 
 - Windows: end `pause_tasks` (Task Scheduler `Stop`); on off, `Run` only those that were running.
+  Never list a task that starts a browser in `pause_tasks` or `control`: ending a task also ends
+  every process whose image is the task's program path (`tasks.rs` `end()`, `procs::by_image`),
+  and for a browser that is every window of that browser on the PC, the person's own included.
 - Linux peer: `StopUnit` on active timers in `pause_timers`, `FreezeUnit` on running services in
   `freeze_units`; on off, `ThawUnit` then `StartUnit` on exactly the recorded timers.
 - On agent start, a non-empty state file with game mode off restores it (crash safety).
@@ -521,7 +545,17 @@ it is done:
   `journalctl` is spawned with a fixed argv and the unit name after validation.
 - **Bind**: addresses are fixed in code (loopback or the Unix socket); the config sets only the
   port, so there is no way to ask for `0.0.0.0`.
-- **Secrets**: none in Treile. The plugin stores only the seed URL setting.
+- **Secrets**: one, the ntfy topic (and its optional access token) of `[notify]` (§17): whoever
+  knows a topic on a public ntfy server reads its notifications. It lives in a file only the
+  notifying agent reads (`topic_file`, root-owned 0600 on Linux), never in `fleet.toml`. The agent
+  reads it on each tick, accepts only ntfy's topic characters (so it cannot change the URL), and
+  never logs it, serves it, or puts it in an error (request errors are stripped of their URL); the
+  state file holds problem keys, not the topic. Nothing else in Treile is secret. The plugin
+  stores only the seed URL setting.
+- **Check files** (§17): the Linux agent runs as root and reads a directory a user writes, so a
+  directory writable by others is refused, files are opened with `O_NOFOLLOW` (and `O_NONBLOCK`,
+  so a FIFO cannot hang it), only regular files owned by the directory's owner are read, at most
+  64 KiB each, summaries are cut to 200 characters, and no error quotes a file.
 - **Plugin**: capabilities `settings:own`, `storage:own`, `notifications:show`; no `secrets:own`,
   `terminal:*`, `agent:launch` or `workspace:write`.
 
@@ -649,6 +683,15 @@ the plugin test runtime and typings (verified 2026-12-02, plan task 3).
 
 What Treile copies, from where. Code is our own; approaches are credited in `CREDITS.md` too.
 
+- **Prometheus node_exporter** (Apache-2.0, [textfile collector](https://github.com/prometheus/node_exporter#textfile-collector)).
+  Copied idea: any program reports by writing a file into a directory the agent reads, written to
+  a temporary name and renamed so a reader never sees half a file. Treile's checks (§17) use one
+  small JSON file per check instead of Prometheus text, with a freshness limit per check.
+- **ntfy** (Apache-2.0 and GPL-2.0, [binwiederhier/ntfy](https://github.com/binwiederhier/ntfy)).
+  Used as a service, no code: `POST /<topic>` with `X-Title`, `X-Priority` and `X-Sequence-ID`
+  ([publish docs](https://docs.ntfy.sh/publish/), verified 2026-12-06). A message published again
+  with the same sequence ID replaces the first on Android and the web app; the docs show no iOS
+  behaviour, where it may arrive as a new message (**UNVERIFIED**).
 - **Beszel** (MIT, [henrygd/beszel](https://github.com/henrygd/beszel)). Copied: units listed with
   `ListUnitsByPatterns` and a check that systemd answers on the bus before using it
   (`GetManagerProperty("Version")`), read properties (`ActiveEnterTimestamp`, `Result`,
@@ -775,3 +818,59 @@ What Treile copies, from where. Code is our own; approaches are credited in `CRE
   plugin to its own repository?
 - Q11. Will any fleet machine be shared with other local users? If so, the loopback listener should
   not serve journal lines (an opt-in flag or no logs there).
+
+## 17. Checks, problems and notifications
+
+Treile watched only systemd units and Windows tasks, so a job that exits 0 while doing almost
+nothing stayed green: a scraper read one page per session for a week and nothing turned red.
+Checks let any program say how it is doing; problems turn everything into one list, judged once;
+ntfy puts the dangerous ones on a phone.
+
+**Checks, contract v1.** One file per check, `<dir>/<name>.json`:
+
+```json
+{"version": 1, "name": "scraper-a", "status": "ok", "summary": "read 20 pages",
+ "at": "2026-12-02T16:50:00-03:00", "max_age_secs": 7200}
+```
+
+- `status` is `ok`, `warn` or `fail`; `summary` is one line for people (cut to 200 characters);
+  `at` is when the writer checked, RFC 3339 with an offset; `max_age_secs` is how long the report
+  holds. `name` must equal the file name without `.json`. Unknown fields are ignored.
+- Writers write `.<name>.json.tmp` and rename it over `<name>.json`, so the agent never reads half
+  a file. The agent ignores names starting with `.`, files not ending in `.json`, and names that
+  match no `watch` glob. A check is retired by deleting its file.
+- The idea is node_exporter's textfile collector (§14).
+
+**Reading.** On each `/api/v1/machine`, off the async runtime (`spawn_blocking`), with the
+safeguards of §10. Each file becomes a `CheckState`:
+
+- A file that cannot be used (bad JSON, a missing field, another version, a name mismatch, a bad
+  `at`, too large, a symlink, another owner) is `warn` with `error` saying which, never quoting it.
+- A report older than `max_age_secs` is `fail` with summary `no report for <age>`, except while
+  game mode is on on that machine: then it is `paused`, because game mode stops timers on purpose.
+- Otherwise the reported status and summary, with `at` and `age_secs`.
+- A directory that cannot be read goes to the machine's `errors`.
+
+**Problems.** `treile-core::problems::assess` judges an `/api/v1/fleet` answer, with the rules and
+keys the plugin used in 0.2 (`plugin/worker/health.ts`):
+
+| Key | Severity | When |
+| --- | --- | --- |
+| `machine:<m>` | danger if `always_on`, else warning | the machine does not answer |
+| `unit:<m>/<unit>` | danger | a unit failed |
+| `missed:<m>/<timer>` | warning | an active timer's next run is more than 5 minutes past |
+| `check:<m>/<name>` | danger for `fail`, warning for `warn` | `paused` and `ok` are no problem |
+| `partial:<m>:<error>` | warning | the machine reported an error reading its state |
+| `game:<m>` | warning | game mode is on there |
+
+**Notifications.** The `[notify].machine` agent judges the fleet every 60 s and runs the plugin's
+`alertStep` on the danger problems: a problem notifies when it appears, unless the same key was
+notified within the hour. The alerts are written to `notify.json` next to game mode's state file
+(tmp and rename) before anything is sent, so a restart cannot notify twice. Each new problem is
+one `POST <ntfy_url>/<topic>` with `X-Title`, `X-Priority: high` and
+`X-Sequence-ID: treile-<16 hex of the key's SHA-256>`; with `token_file`, an
+`Authorization: Bearer` header. When a notified problem clears, a `low` priority "Resolved: …"
+message goes out under the same sequence ID, which replaces the first on Android and the web app
+(on iOS it may arrive as a new message, §14). A problem on a machine that stopped answering is
+unknown, not cleared, so it stays open. Requests time out after 10 s; failures are logged with the
+sequence ID, never the topic.

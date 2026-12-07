@@ -364,6 +364,27 @@ because game mode reuses the Windows agent's process model.
   archive whose binary runs. Not done, for the owner: the tag, the release, the repository topic,
   a catalog entry, plugin images.
 
+## 13. Checks, problems and ntfy
+
+- Checks (spec §17): `[machines.x.checks]` with `dir` and `watch`; one `<name>.json` per check
+  (contract v1, after node_exporter's textfile collector) read on each `/api/v1/machine` into
+  `MachineState.checks`, stale reports `fail`, or `paused` while game mode is on.
+- Problems: the plugin's `health.ts` rules ported to `treile-core::problems`, plus checks and
+  `always_on`, carried by `/api/v1/fleet` as `problems`; the plugin, the phone page and MCP show
+  them, falling back to their own rules for 0.2 agents.
+- ntfy: the `[notify].machine` agent publishes new danger problems every 60 s with the plugin's
+  transition and cooldown rules, and a resolved message under the same `X-Sequence-ID`.
+- Exit: a scraper that writes a `fail` report, or stops writing, turns the light red in Orca and
+  on the phone, and a phone subscribed to the topic gets one notification, then "Resolved".
+- Test: pure unit tests for the contract, the problem rules and the alert steps; the reader
+  against a temporary directory (symlink, world-writable directory, oversized file); the fleet
+  answer's problems with peers alive and dead; a publish to a local listener checking the headers;
+  the topic absent from `Debug`, errors and the state file; plugin tests for both paths.
+- Built 2026-12-06 (`crates/treile-core/src/checks.rs`, `problems.rs`,
+  `crates/treile/src/checks.rs`, `notify.rs`). Not checked on a real machine: root reading a
+  user's directory on crowpc-dev, and ntfy delivery to a phone (Android replacing the message, iOS
+  **UNVERIFIED**). The exit check is for the owner.
+
 ## Later (not planned)
 
 macOS window placement (§11), Hyprland/Sway backends (IPC is simple; add when someone
