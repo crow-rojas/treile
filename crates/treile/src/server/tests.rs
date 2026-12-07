@@ -114,6 +114,7 @@ fn named_app(name: &str, url: &str, peers: Vec<Peer>) -> App<Fake> {
         game: None,
         config_sha256: "same".into(),
         checks: None,
+        always_on: vec![],
     }
 }
 
@@ -567,6 +568,7 @@ mod fleet {
             .with_socket("dead", &dir.sock("dead"), LOGIN)
             .with_socket("hung", &dir.sock("hung"), LOGIN)
             .with_socket("strict", &dir.sock("strict"), "intruder@example.com");
+        a.always_on = vec!["dead".into()];
         let a = Arc::new(a);
 
         let started = Instant::now();
@@ -601,6 +603,21 @@ mod fleet {
                 .unwrap()
                 .contains("not an allowed Tailscale login"),
             "the peer's reason is passed on"
+        );
+        // Problems are judged here: only the always_on machine pages when it is gone.
+        let severity = |key: &str| {
+            body["problems"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["key"] == key)
+                .map(|p| p["severity"].as_str().unwrap().to_owned())
+        };
+        assert_eq!(severity("machine:dead").as_deref(), Some("danger"));
+        assert_eq!(severity("machine:hung").as_deref(), Some("warning"));
+        assert_eq!(
+            severity("unit:a/scraper-merge.service").as_deref(),
+            Some("danger")
         );
     }
 

@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use treile_core::allowlist::fnmatch;
 use treile_core::api::{
     Fleet, FleetEntry, GameModeRole, GameModeSetting, GameModeSource, GameModeStatus, Logs,
-    PauseKind, UnitState,
+    PauseKind, Severity, UnitState,
 };
 
 /// Log lines per `unit_logs` call: default and cap. Smaller than the HTTP API's, since the
@@ -89,6 +89,32 @@ pub struct FleetStatus {
     pub game_mode: Option<GameModeSummary>,
     /// Not reported yet (Treile plan task 7). null means unknown.
     pub window_rules: Option<String>,
+    /// Everything wrong in the fleet, most urgent first: "danger" pages a person, "warning"
+    /// does not. Empty when all is well.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<ProblemInfo>,
+}
+
+#[derive(Debug, Serialize, JsonSchema, PartialEq)]
+pub struct ProblemInfo {
+    /// "danger" or "warning".
+    pub severity: String,
+    pub message: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema, PartialEq)]
+pub struct CheckInfo {
+    pub name: String,
+    /// "ok", "warn", "fail", or "paused" (stale while game mode is on, on purpose).
+    pub status: String,
+    /// The writer's own words, or "no report for <age>" when it went quiet.
+    pub summary: String,
+    /// Seconds since the writer reported.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub age_secs: Option<u64>,
+    /// Why the report could not be used.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema, PartialEq)]
@@ -131,6 +157,9 @@ pub struct MachineSummary {
     /// Docker containers that are not running, or report unhealthy.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub troubled_containers: Vec<String>,
+    /// Health checks that programs on the machine report (scrapers, backups, ...).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<CheckInfo>,
     /// Problems the machine's agent had reading its own state.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<String>,
@@ -212,7 +241,7 @@ impl TreileMcp {
     /// Every machine of the fleet: reachable or not, failed units, CPU and memory.
     #[tool(
         name = "fleet_status",
-        description = "Overview of every machine Treile watches: whether its agent answers, which systemd units failed, CPU and memory use, troubled Docker containers, and game mode (whether heavy work is paused while the person plays, and what is paused). Start here.",
+        description = "Overview of every machine Treile watches: whether its agent answers, which systemd units failed, health checks (scrapers, backups, ... reporting ok, warn or fail), the fleet's problems by severity, CPU and memory use, troubled Docker containers, and game mode (whether heavy work is paused while the person plays, and what is paused). Start here.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn fleet_status(&self) -> Result<Json<FleetStatus>, String> {
@@ -377,15 +406,44 @@ pub fn summarize(fleet: &Fleet) -> FleetStatus {
                             .collect()
                     },
                 ),
+                checks: m.map_or_else(Vec::new, |m| {
+                    m.checks
+                        .iter()
+                        .map(|c| CheckInfo {
+                            name: c.name.clone(),
+                            status: lower(&c.status),
+                            summary: c.summary.clone(),
+                            age_secs: c.age_secs,
+                            error: c.error.clone(),
+                        })
+                        .collect()
+                }),
                 errors: m.map_or_else(Vec::new, |m| m.errors.clone()),
             }
         })
         .collect();
+    let mut problems: Vec<_> = fleet.problems.iter().collect();
+    problems.sort_by_key(|p| p.severity != Severity::Danger);
     FleetStatus {
         machines,
         game_mode: game_mode_summary(fleet),
         window_rules: None,
+        problems: problems
+            .into_iter()
+            .map(|p| ProblemInfo {
+                severity: lower(&p.severity),
+                message: p.message.clone(),
+            })
+            .collect(),
     }
+}
+
+/// A unit-like enum as its JSON string ("danger", "fail", ...).
+fn lower<T: Serialize>(v: &T) -> String {
+    serde_json::to_value(v)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
 }
 
 fn pause_how(kind: PauseKind) -> &'static str {

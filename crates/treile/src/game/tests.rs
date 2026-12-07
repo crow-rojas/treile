@@ -397,6 +397,7 @@ mod over_http {
             game: Some(Arc::new(peer_game(dir.state()))),
             config_sha256: String::new(),
             checks: None,
+            always_on: vec![],
         })
     }
 

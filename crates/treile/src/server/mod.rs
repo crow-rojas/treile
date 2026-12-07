@@ -61,6 +61,8 @@ pub struct App<B> {
     pub config_sha256: String,
     /// `[machines.<me>.checks]`.
     pub checks: Option<treile_core::config::Checks>,
+    /// Machines of the file with `always_on`: unreachable is a danger (spec §4).
+    pub always_on: Vec<String>,
 }
 
 fn short(hash: &str) -> &str {
@@ -274,7 +276,18 @@ pub(crate) async fn fleet_answer<B: Backend>(app: &App<B>) -> Fleet {
         }
         entry
     }));
-    Fleet { machines }
+    let mut fleet = Fleet {
+        machines,
+        problems: Vec::new(),
+    };
+    fleet.problems = treile_core::problems::assess(&fleet, &app.always_on, now_usec());
+    fleet
+}
+
+fn now_usec() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_micros() as u64)
 }
 
 #[derive(Deserialize)]

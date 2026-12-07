@@ -97,6 +97,7 @@ fn fleet() -> Fleet {
                 latency_ms: Some(2000),
             },
         ],
+        problems: vec![],
     }
 }
 
@@ -209,6 +210,34 @@ async fn fleet_status_summarizes_every_machine() {
     assert_eq!(v["machines"][1]["reachable"], false);
     assert_eq!(v["machines"][1]["error"], "no answer within 2000 ms");
     assert_eq!(v["game_mode"], Value::Null, "no machine here takes part");
+    assert!(me.get("checks").is_none() && v.get("problems").is_none());
+}
+
+#[tokio::test]
+async fn fleet_status_shows_checks_and_problems_danger_first() {
+    let mut f = fleet();
+    f.machines[0].machine.as_mut().unwrap().checks = vec![treile_core::api::CheckState {
+        name: "scraper-a".into(),
+        status: treile_core::api::CheckStatus::Fail,
+        summary: "no report for 7d 2h".into(),
+        at: None,
+        age_secs: Some(612_000),
+        error: None,
+    }];
+    f.problems = treile_core::problems::assess(&f, &[], 0);
+    let s = super::summarize(&f);
+    assert_eq!(s.machines[0].checks[0].status, "fail");
+    let severities: Vec<_> = s.problems.iter().map(|p| p.severity.as_str()).collect();
+    assert_eq!(severities, ["danger", "danger", "danger", "warning"]);
+    assert!(
+        s.problems
+            .iter()
+            .any(|p| p.message == "crowpc-dev: scraper-a failed: no report for 7d 2h")
+    );
+    assert_eq!(
+        s.problems[3].message,
+        "crowpc unreachable: no answer within 2000 ms"
+    );
 }
 
 #[tokio::test]

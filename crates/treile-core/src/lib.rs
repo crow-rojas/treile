@@ -9,4 +9,5 @@ pub mod backend;
 pub mod checks;
 pub mod config;
 pub mod game;
+pub mod problems;
 pub mod windows;

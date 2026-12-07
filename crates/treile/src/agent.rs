@@ -75,6 +75,12 @@ pub async fn run(fleet: &Fleet, selected: Selected<'_>) -> Result<(), String> {
         peer_client: PeerClient::new()?,
         tasks: m.tasks.clone(),
         checks: m.checks.clone(),
+        always_on: fleet
+            .machines
+            .iter()
+            .filter(|(_, m)| m.always_on)
+            .map(|(name, _)| name.clone())
+            .collect(),
         game: crate::game::Game::from_config(
             fleet,
             selected.name,

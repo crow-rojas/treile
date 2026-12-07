@@ -203,6 +203,26 @@ impl UnitState {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Fleet {
     pub machines: Vec<FleetEntry>,
+    /// What is wrong in the fleet, judged once by the answering agent (0.3 and later).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<Problem>,
+}
+
+/// One reason the fleet is not all well. `key` names the thing, so a repeat is recognised.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Problem {
+    pub key: String,
+    pub severity: Severity,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Severity {
+    /// Pages a person: something failed.
+    Danger,
+    /// Shown, never paged.
+    Warning,
 }
 
 /// One machine of the fleet as the answering agent saw it. The answering machine comes first,
