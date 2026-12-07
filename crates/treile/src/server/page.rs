@@ -16,7 +16,7 @@ pub const TOUCH_ICON: &[u8] = include_bytes!("../../../../web/apple-touch-icon.p
 /// SHA-256 of the page's inline `<style>` and `<script>`, base64. The test
 /// `phone_page_csp_hashes_match` recomputes them and prints the new values after an edit.
 const STYLE_SHA256: &str = "msIRxwh3ff5BK4AnXVcOxxCk6l7dsNzZoI2P4FTCgAI=";
-const SCRIPT_SHA256: &str = "uNPenY+DecBkiKu+buzNF3z60MjmGEOqp01mra+Q1no=";
+const SCRIPT_SHA256: &str = "PzCKtllULz2NTuoQdlSOBDi7yju8eab2yFfqGSRaTKI=";
 
 fn csp() -> String {
     format!(
