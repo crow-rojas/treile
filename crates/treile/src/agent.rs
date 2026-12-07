@@ -93,6 +93,14 @@ pub async fn run(fleet: &Fleet, selected: Selected<'_>) -> Result<(), String> {
         tracing::info!(role = ?game.role, "game mode");
         tokio::spawn(crate::game::run(app.clone()));
     }
+    if let Some(n) = fleet.notify.as_ref().filter(|n| n.machine == selected.name) {
+        tracing::info!("notify: this agent publishes the fleet's problems to ntfy");
+        tokio::spawn(crate::notify::run(
+            app.clone(),
+            n.clone(),
+            crate::game::state_dir().join(crate::notify::STATE_FILE),
+        ));
+    }
     #[cfg(target_os = "linux")]
     if app.backend.has_window_rules() {
         tokio::spawn(window_rules(app.clone()));

@@ -10,6 +10,7 @@ mod checks;
 mod game;
 mod mcp;
 mod metrics;
+mod notify;
 mod peers;
 mod server;
 
