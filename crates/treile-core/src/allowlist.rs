@@ -226,9 +226,9 @@ mod tests {
     #[test]
     fn fnmatch_like_systemd() {
         let yes = [
-            ("mercado-*.service", "mercado-chileautos.service"),
-            ("mercado-*.timer", "mercado-.timer"),
-            ("ci-node-run@*.service", "ci-node-run@bd67ce19.service"),
+            ("scraper-*.service", "scraper-site-a.service"),
+            ("scraper-*.timer", "scraper-.timer"),
+            ("ci-runner-run@*.service", "ci-runner-run@bd67ce19.service"),
             ("*", ""),
             ("*", "anything.at.all"),
             ("a?c.service", "abc.service"),
@@ -246,8 +246,8 @@ mod tests {
             assert!(fnmatch(p, s), "{p} should match {s}");
         }
         let no = [
-            ("mercado-*.service", "mercado-chileautos.timer"),
-            ("mercado-*.service", "xmercado-a.service"),
+            ("scraper-*.service", "scraper-site-a.timer"),
+            ("scraper-*.service", "xscraper-a.service"),
             ("orca-serve.service", "orca-serve.service.d"),
             ("a?c.service", "ac.service"),
             ("[!abc]x.service", "ax.service"),
@@ -263,19 +263,19 @@ mod tests {
 
     #[test]
     fn unit_names_are_strict() {
-        let u = UnitRef::parse("user:ci-node.service").unwrap();
+        let u = UnitRef::parse("user:ci-runner.service").unwrap();
         assert_eq!(
             (u.manager, u.name.as_str()),
-            (Manager::User, "ci-node.service")
+            (Manager::User, "ci-runner.service")
         );
-        assert_eq!(u.to_string(), "user:ci-node.service");
-        assert!(UnitRef::parse("ci-node-run@bd67ce19.service").is_some());
+        assert_eq!(u.to_string(), "user:ci-runner.service");
+        assert!(UnitRef::parse("ci-runner-run@bd67ce19.service").is_some());
         assert!(UnitRef::parse("dev-disk-by\\x2duuid.device").is_some());
         for bad in [
             "",
             "user:",
             "noext",
-            "mercado-*.service",
+            "scraper-*.service",
             "a b.service",
             "../etc/passwd",
             "a/b.service",
@@ -294,21 +294,21 @@ mod tests {
     #[test]
     fn control_needs_watch_and_manager_must_match() {
         let list = Allowlist {
-            watch: vec!["mercado-*.service".into(), "user:ci-node.timer".into()],
+            watch: vec!["scraper-*.service".into(), "user:ci-runner.timer".into()],
             control: vec![
-                "mercado-*.service".into(),
+                "scraper-*.service".into(),
                 "orca-serve.service".into(),
-                "user:ci-node.timer".into(),
+                "user:ci-runner.timer".into(),
             ],
         };
         let unit = |s| UnitRef::parse(s).unwrap();
-        assert!(list.is_watched(&unit("mercado-merge.service")));
-        assert!(list.is_controlled(&unit("mercado-merge.service")));
+        assert!(list.is_watched(&unit("scraper-merge.service")));
+        assert!(list.is_controlled(&unit("scraper-merge.service")));
         // In control but not in watch: not controllable.
         assert!(!list.is_controlled(&unit("orca-serve.service")));
         // A user: glob does not match a system unit of the same name, and the other way round.
-        assert!(list.is_watched(&unit("user:ci-node.timer")));
-        assert!(!list.is_watched(&unit("ci-node.timer")));
-        assert!(!list.is_watched(&unit("user:mercado-merge.service")));
+        assert!(list.is_watched(&unit("user:ci-runner.timer")));
+        assert!(!list.is_watched(&unit("ci-runner.timer")));
+        assert!(!list.is_watched(&unit("user:scraper-merge.service")));
     }
 }

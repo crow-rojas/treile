@@ -33,8 +33,8 @@ test('green when every unit is fine', () => {
 test('red for a failed unit, an unreachable machine or an unreachable agent', () => {
   let light = assess(view([crowpcDev]), NOW)
   assert.equal(light.tone, 'danger')
-  assert.deepEqual(light.problems.map((p) => p.key), ['unit:crowpc-dev/mercado-merge.service'])
-  assert.match(light.tooltip, /crowpc-dev: mercado-merge\.service failed \(exit-code\)/)
+  assert.deepEqual(light.problems.map((p) => p.key), ['unit:crowpc-dev/scraper-merge.service'])
+  assert.match(light.tooltip, /crowpc-dev: scraper-merge\.service failed \(exit-code\)/)
   assert.equal(light.text, 'Fleet 1')
 
   light = assess(view([machine('a', []), { name: 'crowpc', url: 'https://c', reachable: false, error: 'timeout' }]), NOW)
@@ -103,10 +103,10 @@ test('worker: the status bar turns red and one notification shows; green again a
 
   const bars = host.callsOf('statusBar.update') as { tone: string; tooltip: string }[]
   assert.equal(bars.at(-1)?.tone, 'danger')
-  assert.match(bars.at(-1)?.tooltip ?? '', /mercado-merge\.service failed/)
+  assert.match(bars.at(-1)?.tooltip ?? '', /scraper-merge\.service failed/)
   const shown = host.callsOf('notifications.show') as { title: string; body: string }[]
-  assert.deepEqual(shown, [{ title: 'Treile: problem in the fleet', body: 'crowpc-dev: mercado-merge.service failed (exit-code)' }])
-  assert.ok(Object.keys(host.data().storage.alerts as object).includes('unit:crowpc-dev/mercado-merge.service'))
+  assert.deepEqual(shown, [{ title: 'Treile: problem in the fleet', body: 'crowpc-dev: scraper-merge.service failed (exit-code)' }])
+  assert.ok(Object.keys(host.data().storage.alerts as object).includes('unit:crowpc-dev/scraper-merge.service'))
 
   units = units.map((u) => (u.failed ? unit(u.name) : u))
   assert.match(String(await worker.command('treile.refresh')), /all ok/)
@@ -134,7 +134,7 @@ test('game mode on is a warning naming who paused what', () => {
     state: 'on',
     source: 'peer',
     detector: 'crowpc',
-    paused: [{ kind: 'stop_timer', unit: 'mercado-a.timer' }, { kind: 'freeze', unit: 'mercado-b.service' }]
+    paused: [{ kind: 'stop_timer', unit: 'scraper-a.timer' }, { kind: 'freeze', unit: 'scraper-b.service' }]
   }
   const light = assess(view([peer]), NOW)
   assert.equal(light.tone, 'warning')

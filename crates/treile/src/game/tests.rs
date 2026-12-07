@@ -137,8 +137,8 @@ async fn peer_records_before_pausing_and_restores_exactly_that() {
     let dir = Dir::new("exact");
     let b = fake(
         vec![
-            timer("mercado-a.timer"),
-            freeze("user:ci-node-run@x.service"),
+            timer("scraper-a.timer"),
+            freeze("user:ci-runner-run@x.service"),
         ],
         &dir.state(),
     );
@@ -146,7 +146,10 @@ async fn peer_records_before_pausing_and_restores_exactly_that() {
     g.request_at(&b, GameModeSetting::On, 1_000).await;
     assert_eq!(
         calls(&b),
-        ["pause mercado-a.timer", "pause user:ci-node-run@x.service"]
+        [
+            "pause scraper-a.timer",
+            "pause user:ci-runner-run@x.service"
+        ]
     );
     // Both steps were in the file before the first was done.
     assert_eq!(b.state_at_pause.lock().unwrap()[0].len(), 2);
@@ -158,13 +161,13 @@ async fn peer_records_before_pausing_and_restores_exactly_that() {
 
     // Something else starts meanwhile: off restores only what game mode paused, services
     // before timers.
-    b.targets.lock().unwrap().push(timer("mercado-b.timer"));
+    b.targets.lock().unwrap().push(timer("scraper-b.timer"));
     g.request_at(&b, GameModeSetting::Off, 2_000).await;
     assert_eq!(
         calls(&b),
         [
-            "resume user:ci-node-run@x.service",
-            "resume mercado-a.timer"
+            "resume user:ci-runner-run@x.service",
+            "resume scraper-a.timer"
         ]
     );
     assert!(!dir.state().exists(), "an empty state is no file");
@@ -177,15 +180,15 @@ async fn peer_records_before_pausing_and_restores_exactly_that() {
 #[tokio::test]
 async fn renewal_pauses_only_what_is_new() {
     let dir = Dir::new("renew");
-    let b = fake(vec![timer("mercado-a.timer")], &dir.state());
+    let b = fake(vec![timer("scraper-a.timer")], &dir.state());
     let g = peer_game(dir.state());
     g.request_at(&b, GameModeSetting::On, 0).await;
     // The paused timer is no longer active; a new service run started.
-    *b.targets.lock().unwrap() = vec![freeze("mercado-x.service")];
+    *b.targets.lock().unwrap() = vec![freeze("scraper-x.service")];
     g.request_at(&b, GameModeSetting::On, 60_000).await;
     assert_eq!(
         calls(&b),
-        ["pause mercado-a.timer", "pause mercado-x.service"]
+        ["pause scraper-a.timer", "pause scraper-x.service"]
     );
     assert_eq!(read_state(&dir.state()).unwrap().len(), 2);
     assert_eq!(g.status().await.since_ms, Some(0), "still the same game");
@@ -194,7 +197,7 @@ async fn renewal_pauses_only_what_is_new() {
 #[tokio::test]
 async fn the_lease_lapses_after_five_minutes_of_silence() {
     let dir = Dir::new("lease");
-    let b = fake(vec![timer("mercado-a.timer")], &dir.state());
+    let b = fake(vec![timer("scraper-a.timer")], &dir.state());
     let g = peer_game(dir.state());
     g.request_at(&b, GameModeSetting::On, 0).await;
     g.request_at(&b, GameModeSetting::On, 240_000).await; // renewed at 4 min
@@ -206,7 +209,7 @@ async fn the_lease_lapses_after_five_minutes_of_silence() {
     assert_eq!(g.status().await.state, GameModeSetting::Off);
     assert_eq!(
         calls(&b),
-        ["pause mercado-a.timer", "resume mercado-a.timer"]
+        ["pause scraper-a.timer", "resume scraper-a.timer"]
     );
 }
 
@@ -216,7 +219,7 @@ async fn a_restart_restores_what_the_last_run_paused() {
     std::fs::create_dir_all(&dir.0).unwrap();
     write_state(
         &dir.state(),
-        &[timer("mercado-a.timer"), freeze("mercado-x.service")],
+        &[timer("scraper-a.timer"), freeze("scraper-x.service")],
     )
     .unwrap();
     let b = fake(vec![], &dir.state());
@@ -224,7 +227,7 @@ async fn a_restart_restores_what_the_last_run_paused() {
     g.recover(&b).await;
     assert_eq!(
         calls(&b),
-        ["resume mercado-x.service", "resume mercado-a.timer"]
+        ["resume scraper-x.service", "resume scraper-a.timer"]
     );
     assert!(!dir.state().exists());
     assert_eq!(g.status().await.state, GameModeSetting::Off);
@@ -239,7 +242,7 @@ async fn no_state_file_no_pause() {
     std::fs::create_dir_all(&dir.0).unwrap();
     // A directory where the file should be: it cannot be written.
     std::fs::create_dir_all(dir.state().with_extension("json.tmp")).unwrap();
-    let b = fake(vec![timer("mercado-a.timer")], &dir.state());
+    let b = fake(vec![timer("scraper-a.timer")], &dir.state());
     let g = peer_game(dir.state());
     g.request_at(&b, GameModeSetting::On, 0).await;
     assert!(calls(&b).is_empty(), "nothing paused without a record");
@@ -256,20 +259,20 @@ async fn no_state_file_no_pause() {
 async fn a_failed_step_is_reported_and_still_restored() {
     let dir = Dir::new("fail");
     let b = fake(
-        vec![timer("mercado-a.timer"), freeze("mercado-x.service")],
+        vec![timer("scraper-a.timer"), freeze("scraper-x.service")],
         &dir.state(),
     );
-    *b.fail_pause.lock().unwrap() = Some("mercado-x.service".into());
+    *b.fail_pause.lock().unwrap() = Some("scraper-x.service".into());
     let g = peer_game(dir.state());
     g.request_at(&b, GameModeSetting::On, 0).await;
     let s = g.status().await;
-    assert_eq!(s.errors, ["pause mercado-x.service: Access denied"]);
+    assert_eq!(s.errors, ["pause scraper-x.service: Access denied"]);
     assert_eq!(s.paused.len(), 2);
     calls(&b);
     g.request_at(&b, GameModeSetting::Auto, 1).await; // auto on a peer releases
     assert_eq!(
         calls(&b),
-        ["resume mercado-x.service", "resume mercado-a.timer"]
+        ["resume scraper-x.service", "resume scraper-a.timer"]
     );
     assert!(g.status().await.errors.is_empty());
 }
@@ -289,7 +292,7 @@ async fn detector_follows_hysteresis_and_manual_wins() {
     let b = fake(
         vec![PauseAction {
             kind: PauseKind::EndTask,
-            unit: "Chrome Extraction".into(),
+            unit: "Batch job".into(),
         }],
         &dir.state(),
     );
@@ -310,7 +313,7 @@ async fn detector_follows_hysteresis_and_manual_wins() {
         (GameModeSetting::On, GameModeSource::Auto)
     );
     assert_eq!(s.detector.as_deref(), Some("crowpc"));
-    assert_eq!(calls(&b), ["pause Chrome Extraction"]);
+    assert_eq!(calls(&b), ["pause Batch job"]);
 
     // Off by hand while the game still runs; detection cannot turn it back on.
     g.request_at(&b, GameModeSetting::Off, 20_000).await;
@@ -320,7 +323,7 @@ async fn detector_follows_hysteresis_and_manual_wins() {
         (s.state, s.source),
         (GameModeSetting::Off, GameModeSource::Manual)
     );
-    assert_eq!(calls(&b), ["resume Chrome Extraction"]);
+    assert_eq!(calls(&b), ["resume Batch job"]);
     // Back to auto: detection says game.
     g.request_at(&b, GameModeSetting::Auto, 41_000).await;
     assert_eq!(g.status().await.state, GameModeSetting::On);
@@ -540,26 +543,26 @@ mod over_http {
 async fn a_failed_restore_is_kept_and_retried() {
     let dir = Dir::new("retry");
     let b = fake(
-        vec![timer("mercado-a.timer"), timer("mercado-b.timer")],
+        vec![timer("scraper-a.timer"), timer("scraper-b.timer")],
         &dir.state(),
     );
     let g = peer_game(dir.state());
     g.request_at(&b, GameModeSetting::On, 0).await;
     calls(&b);
-    *b.fail_resume.lock().unwrap() = Some("mercado-b.timer".into());
+    *b.fail_resume.lock().unwrap() = Some("scraper-b.timer".into());
     g.request_at(&b, GameModeSetting::Off, 1_000).await;
     calls(&b);
     // The timer that did not come back stays recorded, in memory and on disk.
-    assert_eq!(g.status().await.paused, vec![timer("mercado-b.timer")]);
+    assert_eq!(g.status().await.paused, vec![timer("scraper-b.timer")]);
     assert_eq!(
         read_state(&dir.state()).unwrap(),
-        vec![timer("mercado-b.timer")]
+        vec![timer("scraper-b.timer")]
     );
 
     // The next check retries only that one; once it works, nothing is left.
     *b.fail_resume.lock().unwrap() = None;
     g.check_lease_at(&b, 31_000).await;
-    assert_eq!(calls(&b), ["resume mercado-b.timer"]);
+    assert_eq!(calls(&b), ["resume scraper-b.timer"]);
     assert!(g.status().await.paused.is_empty());
     assert!(!dir.state().exists());
     assert_eq!(g.status().await.state, GameModeSetting::Off);

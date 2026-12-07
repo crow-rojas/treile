@@ -220,12 +220,12 @@ url = "https://crowpc.<tailnet>.ts.net"
 peers = ["crowpc-dev", "mac"]
 
   [machines.crowpc.tasks]           # Windows Task Scheduler
-  watch = ["Chrome Extraction", "CI log window", "Claude log window",
+  watch = ["Browser task", "CI log window", "Claude log window",
            "Healthcheck crowpc", "WSL dev keepalive"]
-  control = ["Chrome Extraction", "CI log window", "Claude log window"]
+  control = ["Browser task", "CI log window", "Claude log window"]
 
   [machines.crowpc.game_mode]
-  pause_tasks = ["Chrome Extraction"]
+  pause_tasks = ["Browser task"]
   peers = ["crowpc-dev"]           # tell these agents to pause too
 
   [machines.crowpc.windows]
@@ -261,18 +261,18 @@ peers = ["crowpc", "mac"]
 
   [machines.crowpc-dev.systemd]
   user = "you"                     # whose user manager the user: units live on
-  watch = ["mercado-*.service", "mercado-*.timer", "orca-serve.service", "docker.service",
+  watch = ["scraper-*.service", "scraper-*.timer", "orca-serve.service", "docker.service",
            "tailscaled.service", "healthcheck-*.timer", "healthcheck-*.service",
-           "user:ci-node.timer", "user:ci-node.service", "user:ci-node-run@*.service"]
-  control = ["mercado-*.service", "mercado-*.timer", "mercado-dashboard.service",
-             "user:ci-node.timer"]
+           "user:ci-runner.timer", "user:ci-runner.service", "user:ci-runner-run@*.service"]
+  control = ["scraper-*.service", "scraper-*.timer", "scraper-dashboard.service",
+             "user:ci-runner.timer"]
 
   [machines.crowpc-dev.docker]
   socket = "/var/run/docker.sock"
 
   [machines.crowpc-dev.game_mode]
-  pause_timers = ["mercado-*.timer", "user:ci-node.timer"]
-  freeze_units = ["mercado-*.service", "user:ci-node-run@*.service"]
+  pause_timers = ["scraper-*.timer", "user:ci-runner.timer"]
+  freeze_units = ["scraper-*.service", "user:ci-runner-run@*.service"]
 
 [machines.mac]
 os = "macos"
@@ -344,20 +344,20 @@ present, must be the host of the machine's `url` (with or without `:443`) and `H
 - Runs as a system service (root) so it can read the system journal and control system units.
 - `user:` units: root **cannot** open the user's bus directly (verified on crowpc-dev 2026-12-02:
   `sudo busctl --address=unix:path=/run/user/1000/bus` fails with "Transport endpoint is not
-  connected", dbus-broker), while `sudo systemctl --user -M <user>@ is-active ci-node.timer` works
+  connected", dbus-broker), while `sudo systemctl --user -M <user>@ is-active ci-runner.timer` works
   through machined. So the agent reaches the user manager the same way: a `systemd-stdio-bridge
   --bus-path=unix:path=/run/user/<uid>/bus` running as that user (what `-M <user>@` starts), its
   stdin and stdout one end of a socketpair whose other end zbus uses, with ANONYMOUS auth (the
   bridge serves anonymously; EXTERNAL would claim root's uid to a bridge running as the user). As
   root the bridge starts under `setpriv --reuid --regid --init-groups`; as that user, directly.
-  Verified 2026-12-02 on crowpc-dev running as the user (all three `user:ci-node*` units listed);
+  Verified 2026-12-02 on crowpc-dev running as the user (all three `user:ci-runner*` units listed);
   the root/`setpriv` path is **UNVERIFIED** until the agent runs as a service. The user has
   `Linger=yes` on crowpc-dev, so the manager runs without a login.
 - `user:` logs: as root, `journalctl --user-unit X` matches root's own UID and returns nothing
   (verified on crowpc-dev); the agent builds the match itself:
   `_SYSTEMD_USER_UNIT=X _UID=<uid> + USER_UNIT=X _UID=<uid>` (the unit's processes, or the user
   manager's messages about it). Verified 2026-12-02: the same 40 entries as `journalctl --user -u
-  ci-node.service` run as the user.
+  ci-runner.service` run as the user.
 - Journal access: without root, `journalctl --system` fails with "insufficient permissions"
   unless the user is in `systemd-journal`/`adm`; the agent reports `journal: degraded` then
   (Beszel's probe, §14).
@@ -368,7 +368,7 @@ present, must be the host of the machine's `url` (with or without `:443`) and `H
   `systemctl list-timers` shows it (verified 2026-12-02). A timer whose `Result` is not `success`, or whose service last exited non-zero,
   is a failure for the traffic light.
 - State is read per request (cached 2 s), so units created later, such as templated
-  `ci-node-run@<sha>.service` instances, show up without a re-list loop. Push is later.
+  `ci-runner-run@<sha>.service` instances, show up without a re-list loop. Push is later.
 - Docker: the Engine API over the Unix socket, read-only list of containers with state and health
   (crowpc-dev runs one Postgres per worktree). Restarting containers is not in v1.
 - Metrics: `sysinfo` CPU, memory, swap, disks, load average, uptime. In WSL these are the VM's
@@ -402,7 +402,7 @@ present, must be the host of the machine's `url` (with or without `:443`) and `H
 - Matching, in order, first rule wins: `exe` (process image name), `title` (regex on the window
   title), optional `class` (Win32 class / `WM_CLASS`), and on Windows `aumid` (regex on the
   window's AppUserModelID). Every Chrome profile window shares one browser process, so the
-  process command line (`--profile-directory="Profile 8"` in the "Chrome Extraction" task on
+  process command line (`--profile-directory="Profile 8"` in the "Browser task" task on
   crowpc) identifies only the first profile launched, and not even that when Chrome was already
   running. Window titles are `<page> - Google Chrome` without the profile
   ([window_metadata_controller.cc](https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/ui/window_metadata/window_metadata_controller.cc)),

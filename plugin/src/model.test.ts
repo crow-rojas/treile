@@ -13,28 +13,28 @@ test('a service and its timer are one row; problems first, then running, schedul
   assert.deepEqual(
     rs.map((r) => `${r.status}:${r.label}`),
     [
-      'failed:mercado-merge',
-      'overdue:mercado-export',
-      'running:ci-node-run@987deadd… (user)',
+      'failed:scraper-merge',
+      'overdue:scraper-export',
+      'running:ci-runner-run@987deadd… (user)',
       'running:docker',
-      'running:mercado-chileautos',
-      'running:mercado-dashboard',
       'running:orca-serve',
-      'scheduled:ci-node (user)',
+      'running:scraper-dashboard',
+      'running:scraper-site-a',
+      'scheduled:ci-runner (user)',
       'scheduled:healthcheck-dev'
     ]
   )
   const merge = rs[0]
-  assert.equal(merge.service?.name, 'mercado-merge.service')
-  assert.equal(merge.timer?.name, 'mercado-merge.timer')
-  assert.equal(logUnit(merge)?.name, 'mercado-merge.service', 'the detail shows what ran')
+  assert.equal(merge.service?.name, 'scraper-merge.service')
+  assert.equal(merge.timer?.name, 'scraper-merge.timer')
+  assert.equal(logUnit(merge)?.name, 'scraper-merge.service', 'the detail shows what ran')
 })
 
 test('a lone inactive service is idle; tasks are rows of their own', () => {
   const rs = rows([unit('a.service', { active_state: 'inactive', sub_state: 'dead' })], now)
   assert.equal(rs[0].status, 'idle')
   const tasks = rows(demoFleet[1].machine!.units, now)
-  assert.deepEqual(tasks.map((r) => `${r.status}:${r.label}`), ['running:Chrome Extraction', 'scheduled:Healthcheck crowpc'])
+  assert.deepEqual(tasks.map((r) => `${r.status}:${r.label}`), ['running:Batch job', 'scheduled:Healthcheck crowpc'])
   assert.equal(logUnit(tasks[0]), undefined, 'tasks have no journal')
 })
 
@@ -50,8 +50,8 @@ test('log lines: short local times and level tags', () => {
   const lines = text.split('\n')
   assert.equal(lines.length, 5)
   const today = formatLogs([{ ...demoLog[0], time_usec: now * 1000 }], now)
-  assert.match(today, /^\d\d:\d\d:\d\d systemd: Starting mercado-merge/)
-  assert.match(lines[2], / WARN python3: source yapo-new/)
+  assert.match(today, /^\d\d:\d\d:\d\d systemd: Starting scraper-merge/)
+  assert.match(lines[2], / WARN python3: source site-b-new/)
   assert.match(lines[3], / ERR python3: merge failed/)
   const old = formatLogs([{ ...demoLog[0], time_usec: Date.UTC(2026, 0, 2, 3, 4) * 1000 }], now)
   assert.match(old, /^Jan 2 \d\d:04 /)

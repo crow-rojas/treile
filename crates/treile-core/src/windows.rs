@@ -314,7 +314,7 @@ mod tests {
         let rules = Rules::new(&[extraction]).unwrap();
         let mut run = window(
             "1",
-            "Yapo - Google Chrome",
+            "Example - Google Chrome",
             "chrome.exe",
             "Chrome_WidgetWin_1",
         );

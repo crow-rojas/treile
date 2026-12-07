@@ -73,14 +73,14 @@ test('a refused or unreachable agent becomes an error, keeping the last machines
 test('unit logs go to the seed for the answering machine, with the unit name encoded', async () => {
   const asked = agent({
     'http://127.0.0.1:7307/api/v1/fleet': [200, fleet],
-    'http://127.0.0.1:7307/api/v1/units/user%3Aci-node.service/logs?lines=200': [
+    'http://127.0.0.1:7307/api/v1/units/user%3Aci-runner.service/logs?lines=200': [
       200,
-      { unit: 'user:ci-node.service', lines: logLines }
+      { unit: 'user:ci-runner.service', lines: logLines }
     ]
   })
   const worker = await mountWorker(main, { host: mockHost({ settings: { seedUrl: 'http://127.0.0.1:7307' } }) })
   await worker.request('fleet.get')
-  const logs = await worker.request('unit.logs', { machine: 'crowpc-dev', unit: 'user:ci-node.service' })
+  const logs = await worker.request('unit.logs', { machine: 'crowpc-dev', unit: 'user:ci-runner.service' })
   assert.equal(logs.lines.length, 2)
   assert.equal(asked.length, 2)
 
@@ -94,12 +94,12 @@ test('unit logs go to the seed for the answering machine, with the unit name enc
 
 test('restart posts to the machine serve URL, never the loopback seed, then polls again', async () => {
   const calls: string[] = []
-  const restarted = { unit: 'mercado-merge.service', action: 'restart', job: '/org/freedesktop/systemd1/job/7', result: 'done' }
+  const restarted = { unit: 'scraper-merge.service', action: 'restart', job: '/org/freedesktop/systemd1/job/7', result: 'done' }
   globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
     const url = String(input)
     calls.push(`${init?.method ?? 'GET'} ${url}`)
     const body =
-      url === 'https://crowpc-dev.tailnet.ts.net/api/v1/units/mercado-merge.service/restart'
+      url === 'https://crowpc-dev.tailnet.ts.net/api/v1/units/scraper-merge.service/restart'
         ? restarted
         : url === 'http://127.0.0.1:7307/api/v1/fleet'
           ? fleet
@@ -109,12 +109,12 @@ test('restart posts to the machine serve URL, never the loopback seed, then poll
   }) as typeof fetch
   const worker = await mountWorker(main, { host: mockHost({ settings: { seedUrl: 'http://127.0.0.1:7307' } }) })
   await worker.request('fleet.get')
-  const result = await worker.request('unit.restart', { machine: 'crowpc-dev', unit: 'mercado-merge.service' })
+  const result = await worker.request('unit.restart', { machine: 'crowpc-dev', unit: 'scraper-merge.service' })
   assert.deepEqual(result, restarted)
   await worker.request('fleet.get')
   assert.deepEqual(calls.slice(0, 3), [
     'GET http://127.0.0.1:7307/api/v1/fleet',
-    'POST https://crowpc-dev.tailnet.ts.net/api/v1/units/mercado-merge.service/restart',
+    'POST https://crowpc-dev.tailnet.ts.net/api/v1/units/scraper-merge.service/restart',
     'GET http://127.0.0.1:7307/api/v1/fleet'
   ])
 
@@ -127,7 +127,7 @@ test('restart posts to the machine serve URL, never the loopback seed, then poll
     /not a controllable unit/
   )
   await assert.rejects(
-    worker.request('unit.restart', { machine: 'ghost', unit: 'mercado-merge.service' }),
+    worker.request('unit.restart', { machine: 'ghost', unit: 'scraper-merge.service' }),
     /not a controllable unit/
   )
   assert.equal(posts(), before)
@@ -137,7 +137,7 @@ test('restart posts to the machine serve URL, never the loopback seed, then poll
 test('a refused restart carries the agent reason', async () => {
   agent({
     'https://a.ts.net/api/v1/fleet': [200, fleet],
-    'https://crowpc-dev.tailnet.ts.net/api/v1/units/mercado-chileautos.timer/restart': [
+    'https://crowpc-dev.tailnet.ts.net/api/v1/units/scraper-site-a.timer/restart': [
       403,
       { error: 'unit is not in control' }
     ]
@@ -145,7 +145,7 @@ test('a refused restart carries the agent reason', async () => {
   const worker = await mountWorker(main, { host: mockHost({ settings: { seedUrl: 'https://a.ts.net' } }) })
   await worker.request('fleet.get')
   await assert.rejects(
-    worker.request('unit.restart', { machine: 'crowpc-dev', unit: 'mercado-chileautos.timer' }),
+    worker.request('unit.restart', { machine: 'crowpc-dev', unit: 'scraper-site-a.timer' }),
     /HTTP 403: unit is not in control/
   )
   await worker.deactivate()
@@ -182,7 +182,7 @@ test('game mode commands post to the detecting machine and say what happened', a
       const source = body.mode === 'auto' ? 'auto' : 'manual'
       current = gameFleet(state as 'on' | 'off', source)
       const g = current.machines[1].machine?.game_mode
-      return new Response(JSON.stringify({ ...g, paused: state === 'on' ? [{ kind: 'end_task', unit: 'Chrome Extraction' }] : [] }), { status: 200 })
+      return new Response(JSON.stringify({ ...g, paused: state === 'on' ? [{ kind: 'end_task', unit: 'Batch job' }] : [] }), { status: 200 })
     }
     throw new TypeError('fetch failed', { cause: new Error(`unexpected ${init?.method ?? 'GET'} ${url}`) })
   }) as typeof fetch
@@ -221,11 +221,11 @@ test('game mode commands explain when the detecting machine cannot be reached', 
 test('a restarted worker polls before refusing a machine an open panel still shows', async () => {
   const asked = agent({
     'http://127.0.0.1:7307/api/v1/fleet': [200, fleet],
-    'http://127.0.0.1:7307/api/v1/units/mercado-merge.service/logs?lines=60': [200, { unit: 'mercado-merge.service', lines: logLines }]
+    'http://127.0.0.1:7307/api/v1/units/scraper-merge.service/logs?lines=60': [200, { unit: 'scraper-merge.service', lines: logLines }]
   })
   const worker = await mountWorker(main, { host: mockHost({ settings: { seedUrl: 'http://127.0.0.1:7307' } }) })
   // No fleet.get first: the panel kept its fleet from before the worker restarted.
-  const logs = await worker.request('unit.logs', { machine: 'crowpc-dev', unit: 'mercado-merge.service', lines: 60 })
+  const logs = await worker.request('unit.logs', { machine: 'crowpc-dev', unit: 'scraper-merge.service', lines: 60 })
   assert.equal(logs.lines.length, 2)
   assert.ok(asked.includes('http://127.0.0.1:7307/api/v1/fleet'), asked.join(', '))
   await worker.deactivate()

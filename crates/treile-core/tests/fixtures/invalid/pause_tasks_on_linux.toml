@@ -6,4 +6,4 @@ allow = ["owner@example.com"]
 os = "linux"
 url = "https://a.example.ts.net"
 [machines.a.game_mode]
-pause_tasks = ["Chrome Extraction"]
+pause_tasks = ["Batch job"]

@@ -81,16 +81,16 @@ The highest-value, lowest-risk path end to end: one machine, read-only.
 - Built 2026-12-02. The tailnet socket lives in `$RUNTIME_DIRECTORY` (set by systemd), else
   `/run/treile`, so it can be run by hand for testing with no other change. Checked by hand on
   crowpc-dev running as the user (not root): every watched unit listed, including the `user:`
-  units through the bridge; log reads for `mercado-chileautos.service` and `user:ci-node.service`;
+  units through the bridge; log reads for `scraper-site-a.service` and `user:ci-runner.service`;
   421 for `Host: evil.example`, 403 for a foreign `Origin`, 404 for `POST .../restart` on the local
   port; on the socket, 403 without a login, 200 with an allowed one, 421 with a wrong `Host`. Still
   needs the owner's approval because it changes the machine: installing the unit (root, so the
   `setpriv` bridge path and the 0600 socket against a normal user get checked) and
   `tailscale serve` for the curl from the Mac.
 - Exit: on crowpc-dev, `curl https://crowpc-dev.<tailnet>.ts.net/api/v1/machine` from the Mac
-  lists the `mercado-*` timers and services, `ci-node` (user), `orca-serve`, `docker`,
-  `healthcheck-dev`; a log request returns the last lines of `mercado-chileautos.service` and of
-  the user unit `ci-node.service`. As the unprivileged user, connecting to the tailnet socket
+  lists the `scraper-*` timers and services, `ci-runner` (user), `orca-serve`, `docker`,
+  `healthcheck-dev`; a log request returns the last lines of `scraper-site-a.service` and of
+  the user unit `ci-runner.service`. As the unprivileged user, connecting to the tailnet socket
   fails; the local port answers reads, has no mutation route, and refuses `Host: evil.example`.
 - Test: unit tests for the allowlist, the journal argv builder, journal JSON parsing (captured
   fixtures), the identity and `Host` middleware (axum `oneshot` with and without headers); manual
@@ -130,7 +130,7 @@ The highest-value, lowest-risk path end to end: one machine, read-only.
   runs all three headless (verified on crowpc-dev with an empty environment).
 - Built 2026-12-02: validate, test (10 tests) and check (3 scenarios) pass headless; tsc is clean
   against `orca plugin types`; `src/live.test.tsx` (runs with `TREILE_LIVE_URL`) passed against
-  the task 2 agent run by hand on crowpc-dev: 22 units, logs of `user:ci-node.service` through the
+  the task 2 agent run by hand on crowpc-dev: 22 units, logs of `user:ci-runner.service` through the
   worker into the panel. `dev watch` and `shot` need the desktop app: they run on the Mac once the
   agent is published (steps in `plugin/README.md`).
 
@@ -273,7 +273,7 @@ because game mode reuses the Windows agent's process model.
 - `GET /api/v1/game-mode`, `POST /api/v1/game-mode {on|off|auto}`; plugin commands
   `treile.gameMode.toggle` and `treile.gameMode.auto` call it (added here, not earlier, so no
   command exists that does nothing); the status bar shows warning.
-- Exit: starting a full-screen game on crowpc pauses the `mercado-*` timers in WSL within 15 s,
+- Exit: starting a full-screen game on crowpc pauses the `scraper-*` timers in WSL within 15 s,
   and quitting restores them; killing the WSL agent mid-game and restarting it restores too;
   killing the Windows agent mid-game restores the WSL timers within 5 minutes.
 - Test: unit tests for the state machine (hysteresis, manual override wins), the lease and the
@@ -286,7 +286,7 @@ because game mode reuses the Windows agent's process model.
 - Plugin manifest adds `contributes.mcpServers: [{ "name": "treile", "url":
   "http://127.0.0.1:7307/mcp" }]` (D7), raising `engines.orca` to `>=1.4.276`.
 - Exit: a Claude Code agent launched by Orca on crowpc-dev answers "is game mode on and which
-  mercado timers failed today?" from the tools. If the plugin's server does not reach agents on
+  scraper timers failed today?" from the tools. If the plugin's server does not reach agents on
   the remote Orca server (spec Q4), the PR records that and the README documents adding it by hand.
 - Test: rmcp in-process client tests per tool, and a request with a foreign `Origin` refused;
   manual check above.
@@ -299,8 +299,8 @@ because game mode reuses the Windows agent's process model.
   in-process. `treile mcp` (stdio) reads the local agent's `127.0.0.1:<port>` API; it takes the
   port from `--port`, else `[auth].port`, else 7307. A peer's logs come from that peer's serve URL,
   as the fan-out does. Checked by hand on crowpc-dev against the agent run as the user: stdio
-  handshake, `tools/list`, the `mercado-*.timer` units with their last run, `fleet_status`, and
-  `user:ci-node.service` logs; over HTTP, `initialize` answered on `/mcp`, with 403 for a foreign
+  handshake, `tools/list`, the `scraper-*.timer` units with their last run, `fleet_status`, and
+  `user:ci-runner.service` logs; over HTTP, `initialize` answered on `/mcp`, with 403 for a foreign
   `Origin`, 421 for a foreign `Host`, and 404 on the tailnet socket. The exit check, a Claude Code
   agent launched by Orca using the plugin's server, needs the agent installed and the plugin on the
   Mac: `plugin/README.md` has it, and the fallback of adding the server by hand (Q4).

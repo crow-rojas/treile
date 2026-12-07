@@ -24,7 +24,7 @@ Rules applied throughout:
 - **One row per job.** `foo.service` and `foo.timer` are one row, `foo`, whose second line says
   what matters now: "failed: exit-code · 5m ago", "overdue · was due 20m ago", "running · since
   4m ago", "next in 43m · last 1h ago". Times are Orca `RelativeTime`, kept current without
-  polling. Hash-named template instances are shortened (`ci-node-run@987deadd…`).
+  polling. Hash-named template instances are shortened (`ci-runner-run@987deadd…`).
 - **Two-line list rows instead of a table**: a table's columns truncate unit names at sidebar
   width and hide the times.
 - **Header**: no raw agent URL (it is in Settings); "12s ago" for the last poll and a refresh icon

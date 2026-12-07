@@ -34,7 +34,7 @@ fn unit(name: &str, failed: bool, result: &str) -> UnitState {
         active_enter_usec: Some(T),
         next_elapse_usec: name.ends_with(".timer").then_some(T + 3_600_000_000),
         last_trigger_usec: name.ends_with(".timer").then_some(T - 3_600_000_000),
-        controllable: name.starts_with("mercado-"),
+        controllable: name.starts_with("scraper-"),
         failed,
     }
 }
@@ -46,11 +46,11 @@ fn fleet() -> Fleet {
         os: Os::Linux,
         version: "0.0.0".into(),
         units: vec![
-            unit("mercado-chileautos.timer", false, "success"),
-            unit("mercado-merge.timer", true, "exit-code"),
-            unit("mercado-merge.service", true, "exit-code"),
+            unit("scraper-site-a.timer", false, "success"),
+            unit("scraper-merge.timer", true, "exit-code"),
+            unit("scraper-merge.service", true, "exit-code"),
             unit("orca-serve.service", false, "success"),
-            unit("user:ci-node.timer", false, "success"),
+            unit("user:ci-runner.timer", false, "success"),
         ],
         game_mode: None,
         metrics: Some(Metrics {
@@ -196,8 +196,8 @@ async fn fleet_status_summarizes_every_machine() {
     assert_eq!(
         me["failed_units"],
         json!([
-            "mercado-merge.timer (exit-code)",
-            "mercado-merge.service (exit-code)"
+            "scraper-merge.timer (exit-code)",
+            "scraper-merge.service (exit-code)"
         ])
     );
     assert_eq!(me["memory_used_percent"].as_f64().unwrap().round(), 25.0);
@@ -216,13 +216,13 @@ async fn unit_status_filters_by_glob_machine_and_failure() {
     let (err, v) = call(
         &c,
         "unit_status",
-        json!({"pattern": "mercado-*.timer", "failed_only": true}),
+        json!({"pattern": "scraper-*.timer", "failed_only": true}),
     )
     .await;
     assert!(!err, "{v}");
     let units = v["units"].as_array().unwrap();
     assert_eq!(units.len(), 1);
-    assert_eq!(units[0]["unit"], "mercado-merge.timer");
+    assert_eq!(units[0]["unit"], "scraper-merge.timer");
     assert_eq!(units[0]["last_run"], "2026-12-02T19:00:00Z");
     assert_eq!(units[0]["next_run"], "2026-12-02T21:00:00Z");
     assert_eq!(
@@ -251,7 +251,7 @@ async fn unit_logs_is_bounded_and_reads_only_watched_units() {
     let (err, v) = call(
         &c,
         "unit_logs",
-        json!({"unit": "mercado-merge.service", "lines": 100_000}),
+        json!({"unit": "scraper-merge.service", "lines": 100_000}),
     )
     .await;
     assert!(!err, "{v}");
@@ -262,10 +262,10 @@ async fn unit_logs_is_bounded_and_reads_only_watched_units() {
         2001,
         "cut to 2000 + …"
     );
-    let (_, _) = call(&c, "unit_logs", json!({"unit": "user:ci-node.timer"})).await;
+    let (_, _) = call(&c, "unit_logs", json!({"unit": "user:ci-runner.timer"})).await;
     assert_eq!(
         *source.asked.lock().unwrap(),
-        ["mercado-merge.service 500", "user:ci-node.timer 50"]
+        ["scraper-merge.service 500", "user:ci-runner.timer 50"]
     );
 
     let (err, v) = call(&c, "unit_logs", json!({"unit": "sshd.service"})).await;
@@ -306,8 +306,8 @@ fn peer_on() -> GameModeStatus {
         since_ms: Some(T / 1000),
         lease_until_ms: Some(T / 1000 + 300_000),
         paused: vec![
-            paused(PauseKind::Freeze, "mercado-merge.service"),
-            paused(PauseKind::StopTimer, "mercado-chileautos.timer"),
+            paused(PauseKind::Freeze, "scraper-merge.service"),
+            paused(PauseKind::StopTimer, "scraper-site-a.timer"),
         ],
         errors: vec![],
     }
@@ -335,8 +335,8 @@ async fn fleet_status_reports_game_mode_from_the_peers_when_the_detector_is_down
             "decided_on": "crowpc",
             "since": "2026-12-02T20:00:00Z",
             "paused": [
-                "crowpc-dev: mercado-merge.service (frozen)",
-                "crowpc-dev: mercado-chileautos.timer (timer stopped)"
+                "crowpc-dev: scraper-merge.service (frozen)",
+                "crowpc-dev: scraper-site-a.timer (timer stopped)"
             ],
             "problems": ["crowpc decides game mode and does not answer; state read from its peers"]
         })
@@ -348,7 +348,7 @@ async fn unit_status_marks_units_paused_by_game_mode() {
     let fake = Fake::default();
     *fake.fleet.lock().unwrap() = Some(paused_fleet());
     let c = client(Arc::new(fake)).await;
-    let (_, v) = call(&c, "unit_status", json!({"pattern": "mercado-*"})).await;
+    let (_, v) = call(&c, "unit_status", json!({"pattern": "scraper-*"})).await;
     let by_name: std::collections::BTreeMap<_, _> = v["units"]
         .as_array()
         .unwrap()
@@ -360,10 +360,10 @@ async fn unit_status_marks_units_paused_by_game_mode() {
             )
         })
         .collect();
-    assert_eq!(by_name["mercado-chileautos.timer"], "timer stopped");
-    assert_eq!(by_name["mercado-merge.service"], "frozen");
+    assert_eq!(by_name["scraper-site-a.timer"], "timer stopped");
+    assert_eq!(by_name["scraper-merge.service"], "frozen");
     assert_eq!(
-        by_name["mercado-merge.timer"],
+        by_name["scraper-merge.timer"],
         Value::Null,
         "not paused: absent"
     );
@@ -391,8 +391,8 @@ fn the_detector_decides_when_it_answers() {
                 detector: Some("crowpc".into()),
                 since_ms: Some(T / 1000 + 60_000),
                 lease_until_ms: None,
-                paused: vec![paused(PauseKind::EndTask, "Chrome Extraction")],
-                errors: vec!["peer mercado-box: HTTP 403".into()],
+                paused: vec![paused(PauseKind::EndTask, "Batch job")],
+                errors: vec!["peer scraper-box: HTTP 403".into()],
             }),
             errors: vec![],
         }),
@@ -405,12 +405,12 @@ fn the_detector_decides_when_it_answers() {
     assert_eq!(
         g.paused,
         [
-            "crowpc-dev: mercado-merge.service (frozen)",
-            "crowpc-dev: mercado-chileautos.timer (timer stopped)",
-            "crowpc: Chrome Extraction (task ended)"
+            "crowpc-dev: scraper-merge.service (frozen)",
+            "crowpc-dev: scraper-site-a.timer (timer stopped)",
+            "crowpc: Batch job (task ended)"
         ]
     );
-    assert_eq!(g.problems, ["crowpc: peer mercado-box: HTTP 403"]);
+    assert_eq!(g.problems, ["crowpc: peer scraper-box: HTTP 403"]);
 
     // Detector off and nothing paused anywhere.
     let gm = f.machines[1]

@@ -60,7 +60,7 @@ pub struct UnitStatusArgs {
     /// Machine name from fleet_status; omit for every machine.
     #[serde(default)]
     pub machine: Option<String>,
-    /// systemd-style glob on the unit name, e.g. "mercado-*.timer" or "user:ci-node*"; omit for all.
+    /// systemd-style glob on the unit name, e.g. "scraper-*.timer" or "user:ci-runner*"; omit for all.
     #[serde(default)]
     pub pattern: Option<String>,
     /// Only units that count as failed.
@@ -70,7 +70,7 @@ pub struct UnitStatusArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct UnitLogsArgs {
-    /// Unit name exactly as unit_status shows it, e.g. "mercado-merge.service" or "user:ci-node.service".
+    /// Unit name exactly as unit_status shows it, e.g. "scraper-merge.service" or "user:ci-runner.service".
     pub unit: String,
     /// Machine name; omit for the machine this server runs on.
     #[serde(default)]
@@ -223,7 +223,7 @@ impl TreileMcp {
     /// Units, filtered by machine, glob and failure.
     #[tool(
         name = "unit_status",
-        description = "systemd services and timers on the fleet's machines: state, last result, failure, last and next timer run (UTC), and whether game mode paused it on purpose. Filter by machine, by a glob on the unit name (e.g. \"mercado-*.timer\"), or failed_only.",
+        description = "systemd services and timers on the fleet's machines: state, last result, failure, last and next timer run (UTC), and whether game mode paused it on purpose. Filter by machine, by a glob on the unit name (e.g. \"scraper-*.timer\"), or failed_only.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn unit_status(

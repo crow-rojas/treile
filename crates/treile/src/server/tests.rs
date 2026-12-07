@@ -34,7 +34,7 @@ impl Backend for Fake {
     async fn units(&self) -> UnitsReport {
         UnitsReport {
             units: vec![UnitState {
-                name: "mercado-merge.service".into(),
+                name: "scraper-merge.service".into(),
                 manager: Manager::System,
                 description: "Merge".into(),
                 load_state: "loaded".into(),
@@ -74,7 +74,7 @@ impl Backend for Fake {
             .lock()
             .unwrap()
             .push(format!("{} {unit}", action.as_str()));
-        if unit.name == "mercado-denied.service" {
+        if unit.name == "scraper-denied.service" {
             return Err(ControlError::Denied("Access denied".into()));
         }
         Ok(UnitActionResult {
@@ -101,15 +101,15 @@ fn named_app(name: &str, url: &str, peers: Vec<Peer>) -> App<Fake> {
         os: Os::Linux,
         url: url.into(),
         allow: Allowlist {
-            watch: vec!["mercado-*.service".into(), "user:ci-node.service".into()],
-            control: vec!["mercado-*.service".into()],
+            watch: vec!["scraper-*.service".into(), "user:ci-runner.service".into()],
+            control: vec!["scraper-*.service".into()],
         },
         metrics: Collector::new(),
         peers,
         peer_client: PeerClient::new().unwrap(),
         tasks: Some(treile_core::config::Tasks {
-            watch: vec!["Chrome Extraction".into(), "Healthcheck crowpc".into()],
-            control: vec!["Chrome Extraction".into()],
+            watch: vec!["Batch job".into(), "Healthcheck crowpc".into()],
+            control: vec!["Batch job".into()],
         }),
         game: None,
         config_sha256: "same".into(),
@@ -200,10 +200,10 @@ async fn local_refuses_foreign_host_and_origin() {
 #[tokio::test]
 async fn local_has_no_mutation_route() {
     for path in [
-        "/api/v1/units/mercado-merge.service/start",
-        "/api/v1/units/mercado-merge.service/restart",
-        "/api/v1/units/mercado-merge.service/stop",
-        "/api/v1/units/user:ci-node.service/restart",
+        "/api/v1/units/scraper-merge.service/start",
+        "/api/v1/units/scraper-merge.service/restart",
+        "/api/v1/units/scraper-merge.service/stop",
+        "/api/v1/units/user:ci-runner.service/restart",
     ] {
         let req = Request::post(path)
             .header("host", format!("127.0.0.1:{PORT}"))
@@ -257,30 +257,30 @@ async fn logs_only_for_watched_units() {
     let app = app();
     let (status, body) = send(
         local(app.clone()),
-        get_local("/api/v1/units/mercado-merge.service/logs?lines=5"),
+        get_local("/api/v1/units/scraper-merge.service/logs?lines=5"),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["lines"][0]["message"], "hello");
     let (status, _) = send(
         local(app.clone()),
-        get_local("/api/v1/units/user:ci-node.service/logs"),
+        get_local("/api/v1/units/user:ci-runner.service/logs"),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
     let (status, _) = send(
         local(app.clone()),
-        get_local("/api/v1/units/user:ci-node.service/logs?lines=999999"),
+        get_local("/api/v1/units/user:ci-runner.service/logs?lines=999999"),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
 
     for refused in [
         "/api/v1/units/sshd.service/logs",
-        "/api/v1/units/ci-node.service/logs", // the user: unit, asked as a system unit
-        "/api/v1/units/mercado-*.service/logs", // a glob, not a unit
+        "/api/v1/units/ci-runner.service/logs", // the user: unit, asked as a system unit
+        "/api/v1/units/scraper-*.service/logs", // a glob, not a unit
         "/api/v1/units/--since=yesterday/logs",
-        "/api/v1/units/mercado-a.service%20-n/logs",
+        "/api/v1/units/scraper-a.service%20-n/logs",
     ] {
         let (status, _) = send(local(app.clone()), get_local(refused)).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{refused}");
@@ -288,9 +288,9 @@ async fn logs_only_for_watched_units() {
     assert_eq!(
         *app.backend.asked.lock().unwrap(),
         [
-            "mercado-merge.service 5",
-            "user:ci-node.service 200",
-            "user:ci-node.service 2000"
+            "scraper-merge.service 5",
+            "user:ci-runner.service 200",
+            "user:ci-runner.service 2000"
         ]
     );
 }
@@ -305,7 +305,7 @@ fn post_tailnet(path: &str) -> axum::http::request::Builder {
 async fn control_needs_control_and_watch() {
     let app = app();
     for action in ["start", "stop", "restart"] {
-        let path = format!("/api/v1/units/mercado-merge.service/{action}");
+        let path = format!("/api/v1/units/scraper-merge.service/{action}");
         let (status, body) = send(
             tailnet(app.clone()),
             post_tailnet(&path).body(Body::empty()).unwrap(),
@@ -313,33 +313,33 @@ async fn control_needs_control_and_watch() {
         .await;
         assert_eq!(status, StatusCode::OK, "{action}");
         assert_eq!(body["action"], action);
-        assert_eq!(body["unit"], "mercado-merge.service");
+        assert_eq!(body["unit"], "scraper-merge.service");
         assert_eq!(body["result"], "done");
     }
     for (path, want) in [
         // Watched, not in control.
         (
-            "/api/v1/units/user:ci-node.service/restart",
+            "/api/v1/units/user:ci-runner.service/restart",
             StatusCode::FORBIDDEN,
         ),
         // Not watched: invisible, as for logs.
         ("/api/v1/units/sshd.service/restart", StatusCode::NOT_FOUND),
         (
-            "/api/v1/units/ci-node.service/restart",
+            "/api/v1/units/ci-runner.service/restart",
             StatusCode::NOT_FOUND,
         ),
         (
-            "/api/v1/units/mercado-*.service/restart",
+            "/api/v1/units/scraper-*.service/restart",
             StatusCode::NOT_FOUND,
         ),
         ("/api/v1/units/--all/restart", StatusCode::NOT_FOUND),
         // Not an action.
         (
-            "/api/v1/units/mercado-merge.service/reload",
+            "/api/v1/units/scraper-merge.service/reload",
             StatusCode::NOT_FOUND,
         ),
         (
-            "/api/v1/units/mercado-merge.service/kill",
+            "/api/v1/units/scraper-merge.service/kill",
             StatusCode::NOT_FOUND,
         ),
     ] {
@@ -353,9 +353,9 @@ async fn control_needs_control_and_watch() {
     assert_eq!(
         *app.backend.acted.lock().unwrap(),
         [
-            "start mercado-merge.service",
-            "stop mercado-merge.service",
-            "restart mercado-merge.service"
+            "start scraper-merge.service",
+            "stop scraper-merge.service",
+            "restart scraper-merge.service"
         ]
     );
 }
@@ -363,7 +363,7 @@ async fn control_needs_control_and_watch() {
 #[tokio::test]
 async fn control_needs_login_and_same_origin() {
     let app = app();
-    let path = "/api/v1/units/mercado-merge.service/restart";
+    let path = "/api/v1/units/scraper-merge.service/restart";
     let no_login = Request::post(path)
         .header("host", HOST)
         .body(Body::empty())
@@ -420,8 +420,8 @@ async fn control_needs_login_and_same_origin() {
 #[tokio::test]
 async fn control_refused_by_systemd_is_403() {
     let mut a = named_app("crowpc-dev", &format!("https://{HOST}"), vec![]);
-    a.allow.watch.push("mercado-denied.service".into());
-    let req = post_tailnet("/api/v1/units/mercado-denied.service/stop")
+    a.allow.watch.push("scraper-denied.service".into());
+    let req = post_tailnet("/api/v1/units/scraper-denied.service/stop")
         .body(Body::empty())
         .unwrap();
     let (status, body) = send(tailnet(Arc::new(a)), req).await;
@@ -551,7 +551,7 @@ mod fleet {
         assert_eq!(m[0]["reachable"], true);
         assert_eq!(m[1]["reachable"], true, "{}", m[1]);
         assert_eq!(m[1]["machine"]["name"], "b");
-        assert_eq!(m[1]["machine"]["units"][0]["name"], "mercado-merge.service");
+        assert_eq!(m[1]["machine"]["units"][0]["name"], "scraper-merge.service");
         assert!(m[1]["latency_ms"].is_u64());
 
         for (i, why) in [(2, "connect"), (3, "no answer within 500 ms"), (4, "403")] {
@@ -755,7 +755,7 @@ async fn task_actions_need_watch_and_control_and_the_tailnet() {
     // The fake backend has no tasks: an allowed task reaches it and gets its 503.
     let (status, _) = send(
         tailnet(app()),
-        post_tailnet_empty("/api/v1/tasks/Chrome%20Extraction/run"),
+        post_tailnet_empty("/api/v1/tasks/Batch%20job/run"),
     )
     .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
@@ -773,11 +773,11 @@ async fn task_actions_need_watch_and_control_and_the_tailnet() {
     assert_eq!(status, StatusCode::NOT_FOUND, "not watched");
     let (status, _) = send(
         tailnet(app()),
-        post_tailnet_empty("/api/v1/tasks/Chrome%20Extraction/delete"),
+        post_tailnet_empty("/api/v1/tasks/Batch%20job/delete"),
     )
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "no such action");
-    let req = Request::post("/api/v1/tasks/Chrome%20Extraction/run")
+    let req = Request::post("/api/v1/tasks/Batch%20job/run")
         .header("host", format!("127.0.0.1:{PORT}"))
         .body(Body::empty())
         .unwrap();

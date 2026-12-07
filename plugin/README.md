@@ -56,13 +56,13 @@ That should print JSON with `"machine":"crowpc-dev"`. A 403 means your login is 
    terminal works too).
 
 The **Fleet** item should turn green (or red, listing the peers that are not installed yet,
-such as `crowpc` and `mac` from the example `peers`). The panel should show a `crowpc-dev` tab with the `mercado-*` timers and services, `orca-serve`,
-`docker`, `tailscaled`, `healthcheck-dev` and the `user:ci-node*` units. Click a unit to see its
+such as `crowpc` and `mac` from the example `peers`). The panel should show a `crowpc-dev` tab with the `scraper-*` timers and services, `orca-serve`,
+`docker`, `tailscaled`, `healthcheck-dev` and the `user:ci-runner*` units. Click a unit to see its
 log. A unit in `control` shows a **Restart** button under the table; it goes to that machine's
 serve URL and says whether the restart finished. To see it the way Orca draws it, `orca plugin shot local.treile` saves a PNG.
 
 Task 6's exit check, which changes crowpc-dev, so only with the CTO's go-ahead: stop a watched
-unit that is safe to stop for a minute (`sudo systemctl stop mercado-dashboard.service` on
+unit that is safe to stop for a minute (`sudo systemctl stop scraper-dashboard.service` on
 crowpc-dev, then `start` again). Within one poll the item turns red, and exactly one notification
 names the unit. After `start` it goes back to green with no new notification.
 
@@ -82,7 +82,7 @@ tools:
 - `fleet_status`: which machines answer, failed units, CPU/memory, troubled containers, and game
   mode (on or off, automatic or by hand, which machine decides, what is paused where; read from
   the paused peers when the deciding machine does not answer);
-- `unit_status`: units filtered by machine, a glob such as `mercado-*.timer`, or `failed_only`, with
+- `unit_status`: units filtered by machine, a glob such as `scraper-*.timer`, or `failed_only`, with
   last and next timer runs in UTC, and `paused_by_game_mode` (`timer stopped`, `frozen`) on units
   game mode paused on purpose;
 - `unit_logs`: the newest journal lines of one watched unit (at most 500).
@@ -92,8 +92,8 @@ reachable machine takes part in game mode.
 
 Exit check, once the agent runs on crowpc-dev and the plugin is enabled (with `--approve`, since
 adding an MCP server is new access): in Orca, start a Claude Code agent in a crowpc-dev workspace
-and ask "is game mode on and which mercado timers failed today?". It should call `fleet_status`
-and `unit_status`, say whether game mode is on, and list failed `mercado-*` timers (or
+and ask "is game mode on and which scraper timers failed today?". It should call `fleet_status`
+and `unit_status`, say whether game mode is on, and list failed `scraper-*` timers (or
 none).
 
 Whether Orca offers a plugin's MCP server to agents that run on a remote Orca server (crowpc-dev

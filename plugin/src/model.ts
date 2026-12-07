@@ -13,7 +13,7 @@ export type Status = 'failed' | 'overdue' | 'running' | 'scheduled' | 'idle' | '
 export type UnitRow = {
   /** Unique on the machine: the unit name without `.service`/`.timer` (`user:` kept). */
   key: string
-  /** What the row shows: `mercado-merge`, `ci-node (user)`, `ci-node-run@987deadd… (user)`. */
+  /** What the row shows: `scraper-merge`, `ci-runner (user)`, `ci-runner-run@987deadd… (user)`. */
   label: string
   service?: TreileUnit
   timer?: TreileUnit
@@ -33,7 +33,7 @@ export function msOf(usec: number | undefined): number | undefined {
 function label(key: string): string {
   const user = key.startsWith('user:')
   let name = user ? key.slice(5) : key
-  // Template instances named by a hash (ci-node-run@<sha>) are shortened.
+  // Template instances named by a hash (ci-runner-run@<sha>) are shortened.
   name = name.replace(/@([0-9a-f]{12,})$/i, (_, id: string) => `@${id.slice(0, 8)}…`)
   return user ? `${name} (user)` : name
 }

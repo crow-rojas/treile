@@ -23,7 +23,7 @@ fn example_parses_with_defaults() {
     let dev = &fleet.machines["crowpc-dev"];
     assert_eq!(dev.os, Os::Linux);
     let sd = dev.systemd.as_ref().unwrap();
-    assert!(sd.watch.iter().any(|u| u == "user:ci-node.service"));
+    assert!(sd.watch.iter().any(|u| u == "user:ci-runner.service"));
     assert_eq!(dev.docker.as_ref().unwrap().socket, "/var/run/docker.sock");
 
     let pc = &fleet.machines["crowpc"];

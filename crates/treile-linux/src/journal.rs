@@ -129,14 +129,14 @@ mod tests {
     #[test]
     fn system_argv() {
         assert_eq!(
-            argv(&unit("mercado-chileautos.service"), 200, None).unwrap(),
+            argv(&unit("scraper-site-a.service"), 200, None).unwrap(),
             [
                 "journalctl",
                 "--no-pager",
                 "--quiet",
                 "--output=json",
                 "--lines=200",
-                "--unit=mercado-chileautos.service"
+                "--unit=scraper-site-a.service"
             ]
         );
     }
@@ -144,21 +144,21 @@ mod tests {
     #[test]
     fn user_argv_matches_by_uid() {
         assert_eq!(
-            argv(&unit("user:ci-node.service"), 50, Some(1000)).unwrap(),
+            argv(&unit("user:ci-runner.service"), 50, Some(1000)).unwrap(),
             [
                 "journalctl",
                 "--no-pager",
                 "--quiet",
                 "--output=json",
                 "--lines=50",
-                "_SYSTEMD_USER_UNIT=ci-node.service",
+                "_SYSTEMD_USER_UNIT=ci-runner.service",
                 "_UID=1000",
                 "+",
-                "USER_UNIT=ci-node.service",
+                "USER_UNIT=ci-runner.service",
                 "_UID=1000",
             ]
         );
-        assert_eq!(argv(&unit("user:ci-node.service"), 50, None), None);
+        assert_eq!(argv(&unit("user:ci-runner.service"), 50, None), None);
     }
 
     #[test]
@@ -178,7 +178,7 @@ mod tests {
         assert_eq!(lines[0].identifier.as_deref(), Some("systemd"));
         assert_eq!(
             lines[0].message,
-            "Starting mercado-chileautos.service - Scrape Chileautos..."
+            "Starting scraper-site-a.service - Scrape Site A..."
         );
         assert_eq!(lines[1].pid, Some(4242));
         assert_eq!(
