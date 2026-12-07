@@ -96,9 +96,10 @@ export default function activate(orca: OrcaWorkerApi): void {
       view = { seedUrl: null, fetchedAt: null, error: null, machines: [] }
     } else {
       try {
-        const fleet = (await getJson(`${seedUrl}/api/v1/fleet`)) as { machines?: unknown }
+        const fleet = (await getJson(`${seedUrl}/api/v1/fleet`)) as { machines?: unknown; problems?: unknown }
         if (!Array.isArray(fleet.machines)) throw new Error('the agent answered without machines')
         view = { seedUrl, fetchedAt: Date.now(), error: null, machines: fleet.machines as TreileFleetEntry[] }
+        if (Array.isArray(fleet.problems)) view.problems = fleet.problems as TreileProblem[]
       } catch (error) {
         // Keep the last machines so the panel does not blank on one missed poll.
         const machines = view.seedUrl === seedUrl ? view.machines : []

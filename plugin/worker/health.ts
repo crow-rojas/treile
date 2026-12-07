@@ -8,7 +8,7 @@ import '../src/protocol'
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger'
 
 /** One reason the light is not green. `key` names the thing, so a repeat is recognised. */
-export type Problem = { key: string; severity: 'danger' | 'warning'; message: string }
+export type Problem = TreileProblem
 
 export type Light = { tone: Tone; text: string; tooltip: string; problems: Problem[] }
 
@@ -28,6 +28,18 @@ export function assess(view: TreileFleetView, now: number): Light {
   }
   // Without a fresh answer the machines below are the previous poll's; do not judge them again.
   const machines = view.error === null ? view.machines : []
+  if (view.error === null && view.problems) {
+    // A 0.3 agent judged the fleet itself (treile-core problems.rs): its word wins.
+    problems.push(...view.problems)
+  } else {
+    problems.push(...legacyProblems(machines, now))
+  }
+  return light(problems, machines)
+}
+
+/** The rules for 0.2 agents, which send no `problems`. treile-core problems.rs mirrors them. */
+function legacyProblems(machines: TreileFleetEntry[], now: number): Problem[] {
+  const problems: Problem[] = []
   for (const entry of machines) {
     if (!entry.reachable || !entry.machine) {
       problems.push({ key: `machine:${entry.name}`, severity: 'danger', message: `${entry.name} unreachable${entry.error ? `: ${entry.error}` : ''}` })
@@ -62,7 +74,10 @@ export function assess(view: TreileFleetView, now: number): Light {
       })
     }
   }
+  return problems
+}
 
+function light(problems: Problem[], machines: TreileFleetEntry[]): Light {
   const dangers = problems.filter((p) => p.severity === 'danger').length
   const tone: Tone = dangers > 0 ? 'danger' : problems.length > 0 ? 'warning' : 'success'
   const units = machines.reduce((n, m) => n + (m.machine?.units.length ?? 0), 0)

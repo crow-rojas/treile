@@ -142,3 +142,36 @@ test('game mode on is a warning naming who paused what', () => {
   peer.machine!.game_mode = { ...peer.machine!.game_mode, state: 'off', paused: [] }
   assert.equal(assess(view([peer]), NOW).tone, 'success')
 })
+
+test('a 0.3 agent judges the fleet itself: its problems win over the local rules', () => {
+  const judged: TreileProblem[] = [
+    { key: 'check:a/scraper-a', severity: 'danger', message: 'a: scraper-a failed: no report for 7d 2h' },
+    { key: 'machine:laptop', severity: 'warning', message: 'laptop unreachable: timeout' }
+  ]
+  // The local rules would call the unreachable laptop a danger; the agent knows it sleeps.
+  const machines = [machine('a', [unit('x.service')]), { name: 'laptop', url: 'https://l', reachable: false, error: 'timeout' }]
+  let light = assess({ ...view(machines), problems: judged }, NOW)
+  assert.deepEqual(light.problems, judged)
+  assert.equal(light.tone, 'danger')
+  assert.equal(light.text, 'Fleet 2')
+
+  // Without problems (a 0.2 agent), the local rules still run.
+  light = assess(view(machines), NOW)
+  assert.deepEqual(light.problems.map((p) => [p.key, p.severity]), [['machine:laptop', 'danger']])
+
+  // A failed poll shows only the agent problem, never the stale judged ones.
+  light = assess({ ...view(machines, 'no answer in 5 s'), problems: judged }, NOW)
+  assert.deepEqual(light.problems.map((p) => p.key), [`agent:${SEED}`])
+})
+
+test('worker: problems from the agent drive the light and notify once', async () => {
+  const problems = [{ key: 'check:crowpc-dev/backup-db', severity: 'danger', message: 'crowpc-dev: backup-db failed: disk full' }]
+  agentAnswers(() => ({ machines: [machine('crowpc-dev', [unit('x.service')])], problems }))
+  const host = mockHost({ settings: { seedUrl: SEED } })
+  const worker = await mountWorker(main, { host })
+  await worker.request('fleet.refresh')
+  await worker.request('fleet.refresh')
+  assert.equal((host.callsOf('statusBar.update') as { tone: string }[]).at(-1)?.tone, 'danger')
+  assert.deepEqual(host.callsOf('notifications.show'), [{ title: 'Treile: problem in the fleet', body: 'crowpc-dev: backup-db failed: disk full' }])
+  await worker.deactivate()
+})

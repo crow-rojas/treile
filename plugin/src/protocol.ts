@@ -41,8 +41,22 @@ declare global {
     containers?: { name: string; image: string; state: string; status: string; health?: string }[]
     /** Absent when this machine takes no part in game mode. */
     game_mode?: TreileGameMode
+    /** Health checks read from files (agents 0.3 and later). */
+    checks?: TreileCheck[]
     errors?: string[]
   }
+  /** One health check (crates/treile-core/src/api.rs `CheckState`). */
+  type TreileCheck = {
+    name: string
+    /** `paused`: stale while game mode is on, on purpose. */
+    status: 'ok' | 'warn' | 'fail' | 'paused'
+    summary: string
+    at?: string
+    age_secs?: number
+    error?: string
+  }
+  /** One reason the light is not green. `key` names the thing, so a repeat is recognised. */
+  type TreileProblem = { key: string; severity: 'danger' | 'warning'; message: string }
   /** `GET /api/v1/game-mode` (spec §9). */
   type TreileGameMode = {
     role: 'detector' | 'peer'
@@ -88,6 +102,9 @@ declare global {
     /** Why the last poll failed; null when it worked. */
     error: string | null
     machines: TreileFleetEntry[]
+    /** The problems the agent judged (0.3 and later); absent from older agents and when all
+     *  is well. */
+    problems?: TreileProblem[]
   }
 }
 
