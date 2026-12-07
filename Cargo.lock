@@ -2225,7 +2225,7 @@ dependencies = [
 
 [[package]]
 name = "treile"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "axum",
  "base64",
@@ -2253,7 +2253,7 @@ dependencies = [
 
 [[package]]
 name = "treile-core"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "jiff",
  "regex",
@@ -2264,7 +2264,7 @@ dependencies = [
 
 [[package]]
 name = "treile-linux"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "bollard",
  "futures-util",
@@ -2281,11 +2281,11 @@ dependencies = [
 
 [[package]]
 name = "treile-macos"
-version = "0.2.3"
+version = "0.3.0"
 
 [[package]]
 name = "treile-windows"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "serde",
  "tokio",
