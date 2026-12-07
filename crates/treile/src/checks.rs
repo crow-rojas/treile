@@ -36,7 +36,11 @@ pub fn read_dir(
     now_secs: i64,
     game_mode_on: bool,
 ) -> Result<Vec<CheckState>, String> {
-    let meta = std::fs::metadata(dir).map_err(|e| e.to_string())?;
+    // Not followed either: a directory swapped for a symlink could point root at a directory it owns.
+    let meta = std::fs::symlink_metadata(dir).map_err(|e| e.to_string())?;
+    if meta.file_type().is_symlink() {
+        return Err("a symlink; refused (point [checks].dir at the real directory)".into());
+    }
     if !meta.is_dir() {
         return Err("not a directory".into());
     }
@@ -185,5 +189,20 @@ mod tests {
         let e = read_dir(&dir, &["scraper-*".into()], NOW, false).unwrap_err();
         assert!(e.contains("writable by every user"), "{e}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_a_directory_that_is_a_symlink() {
+        // The user could point the directory at one root owns; root would then read its files.
+        let real = tmp("real");
+        std::fs::write(real.join("scraper-a.json"), report("scraper-a")).unwrap();
+        let link = real.with_extension("link");
+        let _ = std::fs::remove_file(&link);
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let e = read_dir(&link, &["scraper-*".into()], NOW, false).unwrap_err();
+        assert!(e.contains("symlink"), "{e}");
+        std::fs::remove_file(&link).unwrap();
+        std::fs::remove_dir_all(&real).unwrap();
     }
 }
