@@ -238,6 +238,13 @@ fn check(args: &ConfigArgs) -> ExitCode {
     let mut machines = toml::Table::new();
     machines.insert(selected.name.to_owned(), section.into());
     let mut table = toml::Table::new();
+    // `[notify]` holds file paths, never the topic, so it is printed on the machine that sends.
+    if let Some(n) = fleet.notify.as_ref().filter(|n| n.machine == selected.name) {
+        table.insert(
+            "notify".into(),
+            toml::Table::try_from(n).expect("notify serializes").into(),
+        );
+    }
     table.insert("machines".into(), machines.into());
     print!("{}", toml::to_string(&table).expect("a table serializes"));
     ExitCode::SUCCESS

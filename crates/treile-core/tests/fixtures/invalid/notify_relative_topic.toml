@@ -1,0 +1,10 @@
+# expect: notify.topic_file: "ntfy-topic" is not an absolute path on linux
+version = 1
+[auth]
+allow = ["owner@example.com"]
+[notify]
+machine = "a"
+topic_file = "ntfy-topic"
+[machines.a]
+os = "linux"
+url = "https://a.example.ts.net"

@@ -33,6 +33,11 @@ fn prints_only_the_selected_section() {
     assert!(!stdout.contains("[machines.crowpc]"), "{stdout}");
     // Logins in [auth].allow are not echoed.
     assert!(!stdout.contains("owner@example.com"), "{stdout}");
+    // The sending machine shows [notify] (paths only) and its checks.
+    assert!(stdout.contains("[notify]"), "{stdout}");
+    assert!(stdout.contains("[machines.crowpc-dev.checks]"), "{stdout}");
+    let (_, mac, _) = check(&["--config", &example(), "--machine", "mac"]);
+    assert!(!mac.contains("[notify]"), "{mac}");
 }
 
 #[test]

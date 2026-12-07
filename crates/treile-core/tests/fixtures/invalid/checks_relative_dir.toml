@@ -1,0 +1,10 @@
+# expect: machines.a.checks.dir: "var/checks" is not an absolute path on linux
+version = 1
+[auth]
+allow = ["owner@example.com"]
+[machines.a]
+os = "linux"
+url = "https://a.example.ts.net"
+[machines.a.checks]
+dir = "var/checks"
+watch = ["*"]

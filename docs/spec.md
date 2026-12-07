@@ -214,18 +214,22 @@ games = ["eldenring.exe", "cs2.exe", "*.exe:fullscreen"]
 on_after_seconds = 10
 off_after_seconds = 60
 
+[notify]                           # phone notifications through ntfy
+machine = "crowpc-dev"             # the one agent that sends
+topic_file = "/etc/treile/ntfy-topic"  # holds the topic; readable by the agent only
+
 [machines.crowpc]
 os = "windows"
 url = "https://crowpc.<tailnet>.ts.net"
+always_on = true                   # unreachable is a danger, not a warning
 peers = ["crowpc-dev", "mac"]
 
   [machines.crowpc.tasks]           # Windows Task Scheduler
   watch = ["Browser task", "CI log window", "Claude log window",
            "Healthcheck crowpc", "WSL dev keepalive"]
-  control = ["Browser task", "CI log window", "Claude log window"]
+  control = ["CI log window", "Claude log window"]   # never a browser task (§9)
 
   [machines.crowpc.game_mode]
-  pause_tasks = ["Browser task"]
   peers = ["crowpc-dev"]           # tell these agents to pause too
 
   [machines.crowpc.windows]
@@ -257,6 +261,7 @@ peers = ["crowpc-dev", "mac"]
 os = "linux"
 hostname = "crowpc"                # WSL inherits the Windows computer name
 url = "https://crowpc-dev.<tailnet>.ts.net"
+always_on = true
 peers = ["crowpc", "mac"]
 
   [machines.crowpc-dev.systemd]
@@ -273,6 +278,10 @@ peers = ["crowpc", "mac"]
   [machines.crowpc-dev.game_mode]
   pause_timers = ["scraper-*.timer", "user:ci-runner.timer"]
   freeze_units = ["scraper-*.service", "user:ci-runner-run@*.service"]
+
+  [machines.crowpc-dev.checks]     # health reports any program writes
+  dir = "/home/you/.local/state/treile-checks"
+  watch = ["scraper-*", "backup-*"]
 
 [machines.mac]
 os = "macos"

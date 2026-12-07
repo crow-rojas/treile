@@ -86,6 +86,34 @@ pub(super) fn validate(fleet: &Fleet) -> Vec<Problem> {
         }
     }
 
+    if let Some(n) = &fleet.notify {
+        let os = fleet.machines.get(&n.machine).map(|m| m.os);
+        match os {
+            None => p.push("notify.machine", unknown_machine(&n.machine, fleet)),
+            Some(os) => {
+                for (field, path) in [
+                    ("topic_file", Some(&n.topic_file)),
+                    ("token_file", n.token_file.as_ref()),
+                ] {
+                    if let Some(path) = path
+                        && !is_absolute(path, os)
+                    {
+                        p.push(
+                            format!("notify.{field}"),
+                            format!("{path:?} is not an absolute path on {os}"),
+                        );
+                    }
+                }
+            }
+        }
+        if !(n.ntfy_url.starts_with("https://") || n.ntfy_url.starts_with("http://")) {
+            p.push(
+                "notify.ntfy_url",
+                format!("{:?}: expected an http(s) URL", n.ntfy_url),
+            );
+        }
+    }
+
     for (name, m) in &fleet.machines {
         machine(&mut p, fleet, name, m);
     }
@@ -149,6 +177,26 @@ fn machine(p: &mut Problems, fleet: &Fleet, name: &str, m: &Machine) {
         }
         units(p, &at("systemd.watch"), &sd.watch, user_set);
         units(p, &at("systemd.control"), &sd.control, user_set);
+    }
+
+    if let Some(c) = &m.checks {
+        if !is_absolute(&c.dir, m.os) {
+            p.push(
+                at("checks.dir"),
+                format!("{:?} is not an absolute path on {}", c.dir, m.os),
+            );
+        }
+        if c.watch.is_empty() {
+            p.push(at("checks.watch"), "empty, so no check is read");
+        }
+        for (i, g) in c.watch.iter().enumerate() {
+            if g.trim().is_empty() || g.chars().any(|c| c.is_control() || "/\\".contains(c)) {
+                p.push(
+                    format!("{}[{i}]", at("checks.watch")),
+                    format!("{g:?} is not a check name or glob"),
+                );
+            }
+        }
     }
 
     if m.docker.is_some() && m.os != Os::Linux {
@@ -320,6 +368,22 @@ fn units(p: &mut Problems, at: &str, list: &[String], user_set: bool) {
                 format!("{u:?} is not a unit name or glob"),
             );
         }
+    }
+}
+
+/// Absolute on the machine's OS, wherever the file is checked: `/...`, or `C:\...` and
+/// `\\server\share` on Windows.
+fn is_absolute(path: &str, os: Os) -> bool {
+    match os {
+        Os::Windows => {
+            let b = path.as_bytes();
+            path.starts_with("\\\\")
+                || (b.len() > 2
+                    && b[0].is_ascii_alphabetic()
+                    && b[1] == b':'
+                    && (b[2] == b'\\' || b[2] == b'/'))
+        }
+        Os::Linux | Os::Macos => path.starts_with('/'),
     }
 }
 

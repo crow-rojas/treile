@@ -1,0 +1,9 @@
+# expect: machines.a.checks.watch: empty
+version = 1
+[auth]
+allow = ["owner@example.com"]
+[machines.a]
+os = "linux"
+url = "https://a.example.ts.net"
+[machines.a.checks]
+dir = "/var/checks"

@@ -1,0 +1,10 @@
+# expect: notify.machine: unknown machine "b"
+version = 1
+[auth]
+allow = ["owner@example.com"]
+[notify]
+machine = "b"
+topic_file = "/etc/treile/ntfy-topic"
+[machines.a]
+os = "linux"
+url = "https://a.example.ts.net"

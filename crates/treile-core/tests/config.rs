@@ -25,6 +25,17 @@ fn example_parses_with_defaults() {
     let sd = dev.systemd.as_ref().unwrap();
     assert!(sd.watch.iter().any(|u| u == "user:ci-runner.service"));
     assert_eq!(dev.docker.as_ref().unwrap().socket, "/var/run/docker.sock");
+    assert!(dev.always_on);
+    assert_eq!(
+        dev.checks.as_ref().unwrap().watch,
+        ["scraper-*", "backup-*"]
+    );
+    let notify = fleet.notify.as_ref().unwrap();
+    assert_eq!(
+        (notify.machine.as_str(), notify.ntfy_url.as_str()),
+        ("crowpc-dev", "https://ntfy.sh")
+    );
+    assert!(!fleet.machines["mac"].always_on);
 
     let pc = &fleet.machines["crowpc"];
     let rules = &pc.windows.as_ref().unwrap().rules;

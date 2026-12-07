@@ -30,6 +30,9 @@ pub struct Fleet {
     pub auth: Auth,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game_mode: Option<GameMode>,
+    /// Phone notifications through ntfy, sent by one agent (spec §4, §10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notify: Option<Notify>,
     pub machines: BTreeMap<String, Machine>,
 }
 
@@ -90,6 +93,33 @@ impl fmt::Display for Os {
     }
 }
 
+/// `[notify]`: the one agent that publishes the fleet's danger problems to an ntfy topic.
+/// The topic and token live in files readable by that agent only, never in `fleet.toml`.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Notify {
+    /// The machine whose agent sends.
+    pub machine: String,
+    #[serde(default = "default_ntfy_url")]
+    pub ntfy_url: String,
+    /// Absolute path of a file holding the topic.
+    pub topic_file: String,
+    /// Absolute path of a file holding an ntfy access token, sent as a Bearer token.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token_file: Option<String>,
+}
+
+/// `[machines.<m>.checks]`: health checks read from files any program writes (spec, Checks).
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Checks {
+    /// Absolute path of the directory holding one `<name>.json` per check.
+    pub dir: String,
+    /// Globs on the check name, matched like systemd watch globs.
+    #[serde(default)]
+    pub watch: Vec<String>,
+}
+
 /// One OS instance: crowpc (Windows) and crowpc-dev (its WSL distro) are two machines.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -102,6 +132,10 @@ pub struct Machine {
     pub hostname: Option<String>,
     /// The machine's `tailscale serve` URL, used by peers and the plugin.
     pub url: String,
+    /// The machine should always answer: unreachable is a danger, not a warning (a laptop that
+    /// sleeps must not page anyone).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub always_on: bool,
     /// This machine's loopback port, when it cannot use `[auth].port`: a Windows host and its
     /// WSL distro share `localhost` (WSL forwards the distro's ports to Windows), so one of the
     /// two agents needs another port. The Windows tailnet listener is this port + 1.
@@ -123,6 +157,9 @@ pub struct Machine {
     /// Window rules (Windows and Linux; macOS is a non-goal, spec §11).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub windows: Option<Windows>,
+    /// Health checks read from files (spec, Checks).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checks: Option<Checks>,
 }
 
 impl Machine {
@@ -312,6 +349,9 @@ fn default_on_after() -> u64 {
 }
 fn default_off_after() -> u64 {
     60
+}
+fn default_ntfy_url() -> String {
+    "https://ntfy.sh".into()
 }
 fn default_docker_socket() -> String {
     "/var/run/docker.sock".into()
