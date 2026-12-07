@@ -74,6 +74,7 @@ pub async fn run(fleet: &Fleet, selected: Selected<'_>) -> Result<(), String> {
         peers: peers::from_config(fleet, selected.name),
         peer_client: PeerClient::new()?,
         tasks: m.tasks.clone(),
+        checks: m.checks.clone(),
         game: crate::game::Game::from_config(
             fleet,
             selected.name,

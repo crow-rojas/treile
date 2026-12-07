@@ -113,6 +113,7 @@ fn named_app(name: &str, url: &str, peers: Vec<Peer>) -> App<Fake> {
         }),
         game: None,
         config_sha256: "same".into(),
+        checks: None,
     }
 }
 
@@ -167,6 +168,40 @@ async fn local_serves_reads_on_loopback_host() {
         .body(Body::empty())
         .unwrap();
     assert_eq!(send(local(app()), req).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn machine_reports_checks_and_a_missing_check_dir() {
+    let mut a = named_app("crowpc-dev", &format!("https://{HOST}"), vec![]);
+    let dir = std::env::temp_dir().join(format!("treile-server-checks-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("backup-db.json"), "not json").unwrap();
+    a.checks = Some(treile_core::config::Checks {
+        dir: dir.display().to_string(),
+        watch: vec!["backup-*".into()],
+    });
+    let (_, body) = send(local(Arc::new(a)), get_local("/api/v1/machine")).await;
+    assert_eq!(body["checks"][0]["name"], "backup-db");
+    assert_eq!(body["checks"][0]["status"], "warn");
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    let (_, body) = send(
+        local(Arc::new({
+            let mut a = named_app("crowpc-dev", &format!("https://{HOST}"), vec![]);
+            a.checks = Some(treile_core::config::Checks {
+                dir: dir.display().to_string(),
+                watch: vec!["*".into()],
+            });
+            a
+        })),
+        get_local("/api/v1/machine"),
+    )
+    .await;
+    assert!(body.get("checks").is_none());
+    assert!(
+        body["errors"][1].as_str().unwrap().starts_with("checks: "),
+        "{body}"
+    );
 }
 
 #[tokio::test]

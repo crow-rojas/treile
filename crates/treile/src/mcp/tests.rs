@@ -75,6 +75,7 @@ fn fleet() -> Fleet {
             )
             .unwrap(),
         ]),
+        checks: vec![],
         errors: vec![],
     };
     Fleet {
@@ -394,6 +395,7 @@ fn the_detector_decides_when_it_answers() {
                 paused: vec![paused(PauseKind::EndTask, "Batch job")],
                 errors: vec!["peer scraper-box: HTTP 403".into()],
             }),
+            checks: vec![],
             errors: vec![],
         }),
         error: None,

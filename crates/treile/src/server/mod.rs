@@ -59,6 +59,8 @@ pub struct App<B> {
     pub game: Option<Arc<crate::game::Game>>,
     /// sha256 of the parsed fleet.toml: every machine should report the same.
     pub config_sha256: String,
+    /// `[machines.<me>.checks]`.
+    pub checks: Option<treile_core::config::Checks>,
 }
 
 fn short(hash: &str) -> &str {
@@ -186,10 +188,24 @@ async fn health<B: Backend>(State(app): State<Arc<App<B>>>) -> Json<Health> {
 }
 
 async fn machine_state<B: Backend>(app: &App<B>) -> MachineState {
-    let (report, metrics, containers) = tokio::join!(
+    let game_mode = match &app.game {
+        Some(g) => Some(g.status().await),
+        None => None,
+    };
+    let game_on = game_mode
+        .as_ref()
+        .is_some_and(|g| g.state == treile_core::api::GameModeSetting::On);
+    let checks = async {
+        match app.checks.clone() {
+            Some(c) => Some(crate::checks::read(c, game_on).await),
+            None => None,
+        }
+    };
+    let (report, metrics, containers, checks) = tokio::join!(
         app.backend.units(),
         app.metrics.read(),
-        app.backend.containers()
+        app.backend.containers(),
+        checks
     );
     let mut errors = report.errors;
     let containers = match containers {
@@ -200,6 +216,14 @@ async fn machine_state<B: Backend>(app: &App<B>) -> MachineState {
             None
         }
     };
+    let checks = match checks {
+        None => Vec::new(),
+        Some(Ok(c)) => c,
+        Some(Err(e)) => {
+            errors.push(e);
+            Vec::new()
+        }
+    };
     MachineState {
         name: app.name.clone(),
         os: app.os,
@@ -207,10 +231,8 @@ async fn machine_state<B: Backend>(app: &App<B>) -> MachineState {
         units: report.units,
         metrics,
         containers,
-        game_mode: match &app.game {
-            Some(g) => Some(g.status().await),
-            None => None,
-        },
+        game_mode,
+        checks,
         errors,
         config_sha256: Some(app.config_sha256.clone()),
     }

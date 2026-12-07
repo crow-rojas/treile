@@ -12,6 +12,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# RFC 3339 times in check reports; already built for rmcp.
+jiff = { version = "1.1.0", default-features = false, features = ["std"] }
 regex = "1.13.2"
+serde_json = "1.0.154"
 serde = { version = "1.0.229", features = ["derive"] }
 toml = "1.2.3"

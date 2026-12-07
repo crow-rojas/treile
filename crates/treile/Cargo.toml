@@ -29,6 +29,10 @@ rmcp = { version = "3.12.1", features = ["server", "macros", "transport-streamab
 schemars = "1.2.3"
 serde_json = "1.0.154"
 
+# O_NOFOLLOW and O_NONBLOCK for check files; already built for tokio.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.191"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 treile-linux = { path = "../treile-linux" }
 

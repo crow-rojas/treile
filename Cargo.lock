@@ -2232,6 +2232,7 @@ dependencies = [
  "clap",
  "gethostname",
  "http-body-util",
+ "libc",
  "reqwest",
  "rmcp",
  "schemars",
@@ -2254,8 +2255,10 @@ dependencies = [
 name = "treile-core"
 version = "0.2.3"
 dependencies = [
+ "jiff",
  "regex",
  "serde",
+ "serde_json",
  "toml",
 ]
 

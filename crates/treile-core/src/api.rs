@@ -83,9 +83,39 @@ pub struct MachineState {
     /// Game mode on this machine; `None` when it takes no part (spec §9).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game_mode: Option<GameModeStatus>,
+    /// Health checks read from `[checks].dir`, sorted by name (0.3 and later; spec, Checks).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<CheckState>,
     /// Problems reading state (a manager that did not answer, ...). Empty when all is well.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<String>,
+}
+
+/// What one check's report says, judged by the agent (spec, Checks).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CheckStatus {
+    Ok,
+    Warn,
+    Fail,
+    /// Stale while game mode is on: game mode pauses timers on purpose.
+    Paused,
+}
+
+/// One health check.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CheckState {
+    pub name: String,
+    pub status: CheckStatus,
+    pub summary: String,
+    /// When the writer reported, RFC 3339 as written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub age_secs: Option<u64>,
+    /// Why the file could not be used; it never quotes the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 /// Host metrics from `sysinfo` (spec §6). In WSL these are the VM's numbers, not the host's.
